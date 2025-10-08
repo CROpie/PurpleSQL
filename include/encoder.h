@@ -1,19 +1,21 @@
 #ifndef ENCODER_H
 #define ENCODER_H
 
-#include <stdbool.h>
+#include <sys/stat.h> // mkdir
+#include <unistd.h> // rmdir
+#include <sys/types.h>
+#include <errno.h>
 
-#include "database.h"
+#include "dbstruct.h"
 
 #define DB_DIR "data"
 #define MAX_DIR 64
 #define MAX_PATH 128
 
-void serializeRowToPage(Table* table, Page* page, Row* row, int rowIndex);
-Row* deserializeRowFromPage(Table* table, Page* page, int rowIndex);
-void saveTablesMetadata(Tables* tables, char* dbName);
-Tables* loadTablesMetadata(char* dbName);
+void saveTableMetadata(Table* table);
+Table* loadTableMetadata(char* tableName);
 
-int deleteTableData(char* tableName);
+void savePage(Page* page, char* tableName, int pageNum);
+Page* loadPage(char* tableName, int pageNum);
 
 #endif

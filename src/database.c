@@ -1,628 +1,699 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdbool.h>
-
 #include "database.h"
-#include "encoder.h"
 
-void freeTable(Table* table) {
-
-  if (!table) return;
-
-  if (table->name) free(table->name);
-
-  if (table->pages) {
-    int pagesCount = (table->rowCount / table->schema.rowsPerPage) + 1;
-    for (int i = 0; i < pagesCount; i++) {
-      free(table->pages[i]);
-    }
-    free(table->pages);
-  }
-
-  if (table->schema.columns) {
-    free(table->schema.columns);
-  }
-
-  free(table);
-}
-
-void freeTables(Tables* tables) {
-  for (int i = 0; i < tables->tableCount; i++) {
-    freeTable(tables->tableList[i]);
-  }
-}
-
-void freeSelection(Selection* selection) {
-  for (int i = 0; i < selection->selectedRowCount; i++) {
-    if (selection->selectedRows[i].values) free(selection->selectedRows[i].values);
-  }
-
-  if (selection->selectedRows) free(selection->selectedRows);
-  if (selection) free(selection);
-  if (selection->encodedString) free(selection->encodedString);
-}
-
-bool validateCreateTableCommand(Command* command) {
-  
-  bool hasPassedValidation = true;
-
-  char errMsg[1024];
-  errMsg[0] = '\0';
-
-  if (!command->tableName) {
-    strcat(errMsg, "Error: No table name.\n");
-    hasPassedValidation = false;
-  }
-
-  if (!command->c_numColPairs) {
-    strcat(errMsg, "Error: No columns.\n");
-    hasPassedValidation = false;
-  }
-
-  if (!command->c_colPairs) {
-    strcat(errMsg, "Error: No column definitions.\n");
-    hasPassedValidation = false;
-  }
-
-  if (!hasPassedValidation) {
-    command->e_message = calloc(strlen(errMsg) + 1, 1);
-    strcpy(command->e_message, errMsg);
-    command->type = CMD_ERROR;
-  }
-
-  return hasPassedValidation;
-}
-
-// convert string to column type
-ColumnType convertStrToColumnType(char* colDef) {
-  ColumnType type = COL_UNDEFINED;
-
-  if (strncmp(colDef, "INT", 3) == 0) {
-    type = COL_INT;
-  }
-
-  if (strncmp(colDef, "BOOL", 4) == 0) {
-    type = COL_BOOL;
-  }
-
-  if (strncmp(colDef, "VARCHAR(255)", 12) == 0) {
-    type = COL_STRING;
-  }
-
-  return type;
-}
-
-Table* createTable(Tables* tables, Command* command) {
-
-  // Ensure command has all required fields 
-  if (!validateCreateTableCommand(command)) {
-      return NULL;
-  }
-
-  // find table based on tableName
-  for (int i = 0; i < tables->tableCount; i++) {
-    if (!tables->tableList[i]) continue;
-    
-    if (strcmp(tables->tableList[i]->name, command->tableName) == 0) {
-      command->e_message = strdup("Error: table already exists.\n");
-      command->type = CMD_ERROR;
-      return NULL;
-    }
-  }
-
-  Table* table = calloc(sizeof(Table), 1);
-
-  table->name = calloc(sizeof(command->tableName) + 1, 1);
-  strcpy(table->name, command->tableName);
-  table->schema.columnCount = command->c_numColPairs;
-  table->schema.columns = calloc(sizeof(ColumnSchema) * command->c_numColPairs, 1);
-  table->rowCount = 0;
-
-  for (int i = 0; i < command->c_numColPairs; i++) {
-    strcpy(table->schema.columns[i].name, command->c_colPairs[i].colName);
-
-    ColumnType type = convertStrToColumnType(command->c_colPairs[i].colDef);
-
-    if (type == COL_UNDEFINED) {
-      command->e_message = strdup("Error: Unknown column type.\n");
-      command->type = CMD_ERROR;
-      freeTable(table);
-      return NULL;
-    }
-
-    table->schema.columns[i].type = type;
-  }
-
-  table->pageCount = 0;
-  table->pageCapacity = PAGE_CAPACITY;
-
-  // sizeof(Row) does _not_ take into account the variable array value[] 
-  size_t rowSize = sizeof(Row) + sizeof(Value) * table->schema.columnCount;
-  table->schema.rowsPerPage = PAGE_SIZE / rowSize;
-
-  if (table->schema.rowsPerPage == 0) {
-      command->e_message = strdup("Error: Too many columns.\n");
-      command->type = CMD_ERROR;
-      freeTable(table);
-      return NULL;
-  }
-
-  table->pages = calloc(sizeof(Page*) * table->pageCapacity, 1);
-
-  return table;
-}
-
-bool insertRecord(Tables* tables, Command* command) {
-
-  Table* table = NULL;
-
-  // find table based on tableName 
-  for (int i = 0; i < tables->tableCount; i++) {
-    if (strcmp(tables->tableList[i]->name, command->tableName) == 0) {
-      table = tables->tableList[i];
-      break;
-    }
-  }
-
-  if (!table) {
-    command->e_message = strdup("Error: table not found.\n");
-    command->type = CMD_ERROR;
-    return false;
-  }
-
- // check that all columns in command exist in table schema
- for (int i = 0; i < command->i_numColNames; i++) {
-  bool found = false;
-
-  for (int j = 0; j < table->schema.columnCount; j++) {
-    if (strcmp(command->i_colNames[i], table->schema.columns[j].name) == 0) found = true;
-  }
-
-  if (!found) {
-    command->e_message = strdup("Error: unrecognized column entered.\n");
-    command->type = CMD_ERROR;
-    return false;
-  }
-
- }
-
-  // ensure no column duplicates
- for (int i = 0; i < command->i_numColNames; i++) {
-  bool found = false;
-
-  for (int j = i + 1; j < command->i_numColNames; j++) {
-    if (strcmp(command->i_colNames[i], command->i_colNames[j]) == 0) found = true;
-  }
-
-  if (found) {
-    command->e_message = strdup("Error: duplicate column detected.\n");
-    command->type = CMD_ERROR;
-    return false;
-  }
-
- }
-
-  int numCols = command->i_numColNames;
-
-
-
-  // fill up rows 1 by 1
-  for (int colValueRowIndex = 0; colValueRowIndex < command->i_numValueRows; colValueRowIndex++) {
-
-    if (table->rowCount >= table->schema.rowsPerPage * table->pageCapacity) {
-      int oldCapacity = table->pageCapacity;
-      table->pageCapacity *= 2;
-      table->pages = realloc(table->pages, table->pageCapacity * sizeof(Page*));
-    }
-
-    int pageNumber = table->rowCount / table->schema.rowsPerPage;
-
-
-    if (!table->pages[pageNumber]) {
-      table->pages[pageNumber] = calloc(sizeof(Page), 1);
-    }
-
-    Row* newRow = calloc(sizeof(Row) + sizeof(Value) * numCols, 1);
-
-    newRow->isDeleted = false;
-
-    // iterate over i_colNames - need to determine the types
-    for (int colNameIndex = 0; colNameIndex < numCols; colNameIndex++) {
-
-      for (int schemaColNameIndex = 0; schemaColNameIndex < numCols; schemaColNameIndex++) {
-
-        // search for match
-        if (!strcmp(command->i_colNames[colNameIndex], table->schema.columns[schemaColNameIndex].name) == 0) continue;
-
-        char* str = command->i_colValueRows[colValueRowIndex][colNameIndex];
-
-        // coerce value from string into correct type
-        switch (table->schema.columns[schemaColNameIndex].type) {
-          case COL_INT:
-            char* endptr;
-            int val = (int) strtol(str, &endptr, 10);
-            if (*endptr != '\0') {
-              command->e_message = strdup("Error: Value not int.\n");
-              command->type = CMD_ERROR;
-              break;
-            }
-            newRow->values[colNameIndex].intValue = val;
-            break;
-          case COL_BOOL:
-            if (strcmp(str, "true") == 0) {
-              newRow->values[colNameIndex].boolValue = true;
-            } else if (strcmp(str, "false") == 0) {
-              newRow->values[colNameIndex].boolValue = false;
-            } else {
-              command->e_message = strdup("Error: Value not bool.\n");
-              command->type = CMD_ERROR;
-            }
-            break;
-          case COL_STRING:
-            if (strlen(str) >= sizeof(newRow->values[colNameIndex].stringValue) - 1) {
-              command->e_message = strdup("Error: String is too long.\n");
-              command->type = CMD_ERROR;
-            } else {
-              strcpy(newRow->values[colNameIndex].stringValue, str);
-            }
-            break;
-          default:
-              command->e_message = strdup("Error: Unrecognized type.\n");
-              command->type = CMD_ERROR;
-        }
-        if (command->type == CMD_ERROR) {
-          free(newRow);
-          // other things need to be freed here too...
-          return false;
-        }
-    }
-  }
-
-  int rowOffset = table->rowCount % table->schema.rowsPerPage;
-  serializeRowToPage(table, table->pages[pageNumber], newRow, rowOffset);
-  table->rowCount++;
-
- }
-
-   return true;
-}
-
-void printSelection(Table* table, Selection* selection, int columnCount, SelectColumnInfo* selectColumnInfo) {
-
-  for (int rowIndex = 0; rowIndex < selection->selectedRowCount; rowIndex++) {
-
-    printf("{ ");
-
-    for (int colIndex = 0; colIndex < columnCount; colIndex++) {
-
-      switch (selectColumnInfo[colIndex].columnType) {
-
-        case COL_INT:
-          printf("%d, ", selection->selectedRows[rowIndex].values[colIndex]->intValue);
-          break;
-        case COL_BOOL:
-          printf(selection->selectedRows[rowIndex].values[colIndex]->boolValue ? "true, " : "false, ");
-          break;
-        case COL_STRING:
-          printf("'%s', ", selection->selectedRows[rowIndex].values[colIndex]->stringValue);
-          break;
-        default:
-          printf("Unrecognized column type...\n");
-      }  
-    }
-    printf("}\n");
-  }
-}
-
-char* encodeSelectionToJSON(Table* table, Selection* selection, int columnCount, SelectColumnInfo* selectColumnInfo) {
-
-  char* buffer = calloc(1024, 1);
-
-  strcat(buffer, "[");
-
-  for (int rowIndex = 0; rowIndex < selection->selectedRowCount; rowIndex++) {
-
-    strcat(buffer, "{");
-
-    for (int colIndex = 0; colIndex < columnCount; colIndex++) {
-
-      char key[64];
-      sprintf(key, "\"%s\":", selectColumnInfo[colIndex].columnName);
-      strcat(buffer, key);
-
-      char value[128];
-      switch (selectColumnInfo[colIndex].columnType) {
-        case COL_INT:
-          sprintf(value, "%d", selection->selectedRows[rowIndex].values[colIndex]->intValue);
-          break;
-        case COL_BOOL:
-          if (selection->selectedRows[rowIndex].values[colIndex]->boolValue) {
-            sprintf(value, "%d", 1);
-          } else {
-            sprintf(value, "%d", 0);
-          }
-          break;
-        case COL_STRING:
-          // printf("DEBUG: string value raw = '%s'\n", selection->selectedRows[rowIndex].values[colIndex]->stringValue);
-          sprintf(value, "\"%s\"", selection->selectedRows[rowIndex].values[colIndex]->stringValue);
-          // printf("DEBUG: encoded value = '%s'\n", value);
-          break;
-        default:
-          printf("Unrecognized column type...\n");
-      }
-      strcat(buffer, value);
-      if (colIndex + 1 != columnCount) {
-        strcat(buffer, ",");
-      }
-    }
-  
-    if (rowIndex + 1 == selection->selectedRowCount) {
-      strcat(buffer, "}");
-    } else {
-      strcat(buffer, "},");
-    }
-  }
-  strcat(buffer, "]");
-  return buffer;
-}
-
-Selection* selectColumns(Tables* tables, Command* command) {
-
-  Table* table = NULL;
-
-  // find table based on tableName
-  for (int i = 0; i < tables->tableCount; i++) {
-    if (strcmp(tables->tableList[i]->name, command->tableName) == 0) {
-      table = tables->tableList[i];
-      break;
-    }
-  }
-
-  if (!table) {
-    command->e_message = strdup("Error: table not found.\n");
-    command->type = CMD_ERROR;
-    return NULL;
-  } 
-
-
-
-  // printf("s_all: %d\n", command->s_all);
-
-  // if * take columns from table schema and add them to command
-  if (command->s_all) {
-    free(command->s_colNames);
-    command->s_colNameCount = table->schema.columnCount;
-    command->s_colNames = calloc(sizeof(char*) * table->schema.columnCount, 1);
-    for (int schemaColIndex = 0; schemaColIndex < table->schema.columnCount; schemaColIndex++) {
-      command->s_colNames[schemaColIndex] = calloc(strlen(table->schema.columns[schemaColIndex].name), 1);
-      strncpy(command->s_colNames[schemaColIndex], table->schema.columns[schemaColIndex].name, strlen(table->schema.columns[schemaColIndex].name));
-    }
-  }
-
-     // check that all columns in command exist in table schema 
- for (int i = 0; i < command->s_colNameCount; i++) {
-  bool found = false;
-
-  for (int j = 0; j < table->schema.columnCount; j++) {
-    if (strcmp(command->s_colNames[i], table->schema.columns[j].name) == 0) found = true;
-  }
-
-  if (!found) {
-    command->e_message = strdup("Error: unrecognized column entered.\n");
-    command->type = CMD_ERROR;
-    return NULL;
-  }
- }
-
-  // ensure no column duplicates
- for (int i = 0; i < command->s_colNameCount; i++) {
-  bool found = false;
-
-  for (int j = i + 1; j < command->s_colNameCount; j++) {
-    if (strcmp(command->s_colNames[i], command->s_colNames[j]) == 0) found = true;
-  }
-
-  if (found) {
-    command->e_message = strdup("Error: duplicate column detected.\n");
-    command->type = CMD_ERROR;
-    return NULL;
-  }
- }
-
- // check where column exists
-
-
-  SelectColumnInfo* selectColumnInfo = malloc(sizeof(SelectColumnInfo) * command->s_colNameCount);
-  int selectColumnInfoCount = 0;
-  
-  // create an array of indexes + types for the selected columns
-  for (int schemaColIndex = 0; schemaColIndex < table->schema.columnCount; schemaColIndex++) {
-    for (int selectColIndex = 0; selectColIndex < command->s_colNameCount; selectColIndex++) {
-      if (strcmp(table->schema.columns[schemaColIndex].name, command->s_colNames[selectColIndex]) == 0) {
-        selectColumnInfo[selectColumnInfoCount].columnIndex = schemaColIndex;
-        selectColumnInfo[selectColumnInfoCount].columnType = table->schema.columns[schemaColIndex].type;
-        strcpy(selectColumnInfo[selectColumnInfoCount].columnName, command->s_colNames[selectColIndex]);
-        selectColumnInfoCount++;
-        break;
-      }
-    }
-  }
-
-  // determine index and type of column used in where clause
-  SelectColumnInfo* whereColumnInfo = NULL;
-  Operand whereClauseOperand;
-
-  if (command->s_whereClause) {
-    whereColumnInfo = malloc(sizeof(SelectColumnInfo));
-
-    bool found = false;
-    for (int commandColIndex = 0; commandColIndex < command->s_colNameCount; commandColIndex++) {
-
-      if (strcmp(command->s_colNames[commandColIndex], command->s_whereClause->w_column) == 0) {
-        whereColumnInfo->columnIndex = commandColIndex;
-        whereColumnInfo->columnType = table->schema.columns[commandColIndex].type;
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      command->e_message = strdup("Error: unrecognized where column entered.\n");
-      command->type = CMD_ERROR;
-      return NULL;
-    }
-    
-
-    if (strcmp(command->s_whereClause->w_operator, "=") == 0) {
-      whereClauseOperand = OP_EQ;
-    }
-  }
-
-  // selection object: contains the rows which pass the filter
-  Selection* selection = calloc(sizeof(Selection), 1);
-  selection->selectedRowCount = 0;
-  selection->selectCapacity = SELECT_CAPACITY;
-  selection->selectedRows = calloc(sizeof(SelectedRow) * selection->selectCapacity, 1);
-
-  /* One big buffer for all rows */
-  /*
-  Perhaps loop through pages, malloc + memCpy entire page, free page at the end (after copying the selected rows) ?
-
-
-  size_t rowSize = sizeof(Row) + sizeof(Value) * table->schema.columnCount;
-  Row* buffer = calloc(rowSize * table->rowCount);
-
-  determine number of pages
-  int pageCount = (table->rowCount / table->schema.rowsPerPage) + 1;
-
-  for (int pageNum = 0; pageNum < pageCount; pageNum++) {
-    if (!table->pages[pageNumber]) {
-      table->pages[pageNumber] = calloc(sizeof(Page), 1);
-    }
-
-  }
-
-  DeserializeAll (???)
-  char* src = (char*)page->data;
-  for (int i = 0; i < rowsPerPage; i++) {
-    Row* rowPtr = malloc(rowSize); // includes flexible array
-    memcpy(rowPtr, src, rowSize);
-    table->rows[currentRowIndex++] = rowPtr;
-    src += rowSize;
-}
-
-
-  */
-
-
-  for (int rowIndex = 0; rowIndex < table->rowCount; rowIndex++) {
-    // inefficiently check page load every loop
+/*
+    command structs should already be validated by the parser
+    these function will only perform additional validations that require knowledge of table schema
+*/
+
+// Will be updated to read page from memory. For now, create a new page if not exist
+Page* lazyLoadPage(Table* table, int rowIndex) {
+    // int pageNumber = table->rowCount / rowIndex;
     int pageNumber = rowIndex / table->schema.rowsPerPage;
-    int rowOffset = rowIndex % table->schema.rowsPerPage;
 
-    if (!table->pages[pageNumber]) {
-      table->pages[pageNumber] = calloc(sizeof(Page), 1);
+    // if page hasn't been created yet, add a new page to array and return the blank page
+    if (pageNumber == table->pageDA->count) {
+        Page* page = calloc(1, sizeof(Page));
+        pushPage_DA(table->pageDA, page);
+        return page;
     }
+
+    // if page is already open in memory, return it
+    if (table->pageDA->pages[pageNumber]) {
+        return table->pageDA->pages[pageNumber];
+    }
+
+    // if page should exist but isn't in memory, load it from file
+    return loadPage(table->name, pageNumber);
+}
+
+// get only a subset of rows from DB
+// this function will not work if there is a WHERE clause
+// because WHERE needs to run after row is deserialized but before columns are filtered
+Row* deserializeRowFromPageByCol(Table* table, Command* command, int rowIndex, int* colMap) {
+
+    S_Col_DA* colDA = command->as.select->colDA; // shorthand
+
+    Row* row = calloc(1, sizeof(Row));
+    row->values = calloc(colDA->count, sizeof(Value));
     
-    Row* currentRow = deserializeRowFromPage(table, table->pages[pageNumber], rowIndex);
+    Page* page = lazyLoadPage(table, rowIndex);
 
-    if (currentRow->isDeleted) continue;
+    int rowOffset = rowIndex % table->schema.rowsPerPage;
+    size_t offset = rowOffset * table->schema.rowSize;
 
-    if (command->s_whereClause) {
+    memcpy(&row->isDeleted, &page->data[offset], sizeof(bool));
+    offset += sizeof(bool);
 
-      switch (whereClauseOperand) {
-        case OP_EQ:
-          char* endptr;
-          int val = (int) strtol(command->s_whereClause->w_value, &endptr, 10);
-          if (*endptr != '\0') {
-            command->e_message = strdup("Error: invalid input: could not convert str to int.\n");
+    for (int i = 0; i < table->schema.colCount; i++) {
+
+        int cmdColIndex = colMap[i];
+
+        // even if this particular column hasn't been selected, still need to increase offset by a differing amount
+        bool isInclude = cmdColIndex == -1 ? false : true;
+
+        switch (table->schema.colDefs[i].type) {
+            case TYPE_INT:
+                if (isInclude) {
+                    memcpy(&row->values[cmdColIndex].as.intV, &page->data[offset], sizeof(int));
+                }
+                offset += sizeof(int);
+                break;
+            case TYPE_BOOL:
+                if (isInclude) {
+                    memcpy(&row->values[cmdColIndex].as.boolV, &page->data[offset], sizeof(bool));
+                }
+                offset += sizeof(bool);
+                break;
+            case TYPE_VARCHAR:
+                if (isInclude) {
+                    row->values[cmdColIndex].as.strV = calloc(1, VARCHAR);
+                    memcpy(row->values[cmdColIndex].as.strV, &page->data[offset], VARCHAR);
+                }
+                offset += VARCHAR;
+                break;
+        }
+    }
+    return row;
+}
+
+// get all rows from DB
+// used if there is a WHERE clause to deal with
+Row* deserializeRowFromPage(Table* table, int rowIndex) {
+
+    Row* row = calloc(1, sizeof(Row));
+    row->values = calloc(table->schema.colCount, sizeof(Value));
+    
+    Page* page = lazyLoadPage(table, rowIndex);
+
+    int rowOffset = rowIndex % table->schema.rowsPerPage;
+    size_t offset = rowOffset * table->schema.rowSize;
+
+    memcpy(&row->isDeleted, &page->data[offset], sizeof(bool));
+    offset += sizeof(bool);
+
+    for (int i = 0; i < table->schema.colCount; i++) {
+
+        switch (table->schema.colDefs[i].type) {
+            case TYPE_INT:
+                memcpy(&row->values[i].as.intV, &page->data[offset], sizeof(int));
+                offset += sizeof(int);
+                break;
+            case TYPE_BOOL:
+                memcpy(&row->values[i].as.boolV, &page->data[offset], sizeof(bool));
+                offset += sizeof(bool);
+                break;
+            case TYPE_VARCHAR:
+                row->values[i].as.strV = calloc(1, VARCHAR);
+                memcpy(row->values[i].as.strV, &page->data[offset], VARCHAR);
+                offset += VARCHAR;
+                break;
+        }
+    }
+    return row;
+}
+
+void serializeRowToPage(Table* table, Page* page, Row* row) {
+
+    int rowOffset = table->rowCount % table->schema.rowsPerPage;
+
+    size_t offset = rowOffset * table->schema.rowSize;
+
+    memcpy(&page->data[offset], &row->isDeleted, sizeof(bool));
+    offset += sizeof(bool);
+
+    for (int i = 0; i < table->schema.colCount; i++) {
+
+        switch (table->schema.colDefs[i].type) {
+            case TYPE_INT:
+                memcpy(&page->data[offset], &row->values[i].as.intV, sizeof(int));
+                offset += sizeof(int);
+                break;
+            case TYPE_BOOL:
+                memcpy(&page->data[offset], &row->values[i].as.boolV, sizeof(bool));
+                offset += sizeof(bool);
+                break;
+            case TYPE_VARCHAR:
+                memcpy(&page->data[offset], row->values[i].as.strV, VARCHAR);
+                offset += VARCHAR;
+                break;
+        }
+    }
+}
+
+/*
+    CREATE TABLE
+*/
+
+size_t calcRowMetadataSize() {
+    size_t rowMetadataSize = 0;
+    rowMetadataSize += sizeof(bool); // isDeleted
+
+    return rowMetadataSize;
+}
+
+/* Could perform this during col iteration in createTable(), want to keep it separate */
+size_t calcRowValuesSize(TableSchema* schema) {
+    size_t rowValuesSize = 0;
+    for (int i = 0; i < schema->colCount; i++) {
+        switch (schema->colDefs[i].type) {
+            case TYPE_BOOL:
+                rowValuesSize += sizeof(bool);
+                break;
+            case TYPE_INT:
+                rowValuesSize += sizeof(int);
+                break;
+            case TYPE_VARCHAR:
+                rowValuesSize += VARCHAR;
+                break;
+        }
+    }
+    return rowValuesSize;
+}
+
+ColDef* generateColumnDefinitions(Command* command) {
+    C_Cmd* create = command->as.create; //shorthand
+
+    ColDef* colDefs = calloc(create->colDA->count, sizeof(ColDef));
+    for (int i = 0; i < create->colDA->count; i++) {
+        C_Col col = create->colDA->cols[i];
+
+        // update to dynamic message $MAX characters
+        if (strlen(col.colName) > MAX_COL_NAME) {
+            command->errMsg = strdup("column name is too long");
             command->type = CMD_ERROR;
             return NULL;
-          }
-          if (currentRow->values[whereColumnInfo->columnIndex].intValue != val) continue;
-          break;
+        }
 
-        default:
-          command->e_message = strdup("Error: unrecognized operator.\n");
-          command->type = CMD_ERROR;
-          return NULL;
-      }
+        ColDef colDef;
+
+        // strncpy not strdup to copy from char* to char[32]
+        strncpy(colDef.name, col.colName, sizeof(colDef.name));
+        colDef.name[MAX_COL_NAME + 1] = '\0';
+
+        colDef.type = col.colType;
+
+        // deal with column attributes
+        // for (int j = 0; j < col.colAttrDA->count; j++) {}
+
+        colDefs[i] = colDef;
     }
-
-    if (selection->selectedRowCount >= selection->selectCapacity) {
-      int oldCapacity = selection->selectCapacity;
-      selection->selectCapacity *= 2;
-      selection->selectedRows = realloc(selection->selectedRows, selection->selectCapacity * sizeof(SelectedRow));
-    }
-
-    selection->selectedRows[selection->selectedRowCount].values = malloc(sizeof(Value*) * command->s_colNameCount);
-
-    // iterate usedSchemaIndex array
-    // each int in the array is the position in table->rows[N]->values[] array 
-    for (int usedSchemaIndex = 0; usedSchemaIndex < command->s_colNameCount; usedSchemaIndex++) {
-      selection->selectedRows[selection->selectedRowCount].values[usedSchemaIndex] = &currentRow->values[selectColumnInfo[usedSchemaIndex].columnIndex];
-    }
-    selection->selectedRowCount++;
-  }
-
-  printSelection(table, selection, command->s_colNameCount, selectColumnInfo);
-  selection->encodedString = encodeSelectionToJSON(table, selection, command->s_colNameCount, selectColumnInfo);
-
-  // free(selectColumnInfo);
-  if (whereColumnInfo) free(whereColumnInfo);
-
-  if (selection->selectedRows == 0) {
-    printf("No rows returned!\n");
-  }
-
-  return selection;
+    return colDefs;
 }
 
-bool dropTable(Tables* tables, Command* command) {
-  
-  int dropTableIndex = -1;
-  for (int i = 0; i < tables->tableCount; i++) {
-    if (!tables->tableList[i]) continue;
-    
-    if (strcmp(tables->tableList[i]->name, command->tableName) == 0) {
-      dropTableIndex = i;
-      break;
+Table* initTable(Command* command) {
+    C_Cmd* create = command->as.create; //shorthand
+
+    Table* table = calloc(1, sizeof(Table));
+    table->name = strdup(command->tableName);
+    table->schema.colCount = create->colDA->count;
+    table->schema.colDefs = calloc(create->colDA->count, sizeof(ColDef));
+    return table;
+}
+
+bool validateCreate(TableDA* tableDA, Command* command) {
+    // Validation: Duplicate Table Name
+    for (int i = 0; i < tableDA->count; i++) {
+        if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
+            command->errMsg = strdup("table already exists");
+            command->type = CMD_ERROR;
+            return false;
+        }
     }
-  }
 
-  if (dropTableIndex == -1) {
-    command->e_message = strdup("Error: table doesn't exist.\n");
+    // Validation: Table Name Length
+    if (strlen(command->tableName) > MAX_TABLE_NAME) {
+        command->errMsg = strdup("table name is too long");
+        command->type = CMD_ERROR;
+        return NULL;
+    }
+
+    return true;
+}
+
+Table* createTable(TableDA* tableDA, Command* command) {
+
+    if (!validateCreate(tableDA, command)) return NULL;
+
+    Table* table = initTable(command);
+
+    table->schema.colDefs = generateColumnDefinitions(command);
+    if (!table->schema.colDefs) return NULL;
+
+    table->pageDA = initPage_DA(1);
+
+    size_t rowSize = calcRowValuesSize(&table->schema) + calcRowMetadataSize();
+
+    table->schema.rowSize = rowSize;
+    table->schema.rowsPerPage = PAGE_SIZE / rowSize;
+
+    return table;
+}
+
+/*
+    INSERT INTO
+*/
+
+void insertRowsIntoPages(Table* table, Command* command, Row* rows) {
+    I_Rows_DA* i_Rows_DA = command->as.insert->rowsDA; // shorthand
+
+    // rows -> table->page[DATA]
+    for (int i = 0; i < i_Rows_DA->count; i++) {
+
+        // load page from disk into memory or create a blank page 
+        Page* currentPage = lazyLoadPage(table, table->rowCount);
+
+        serializeRowToPage(table, currentPage, &rows[i]);
+        table->rowCount++;
+    }
+
+    for (int i = 0; i < table->pageDA->count; i++) {
+        savePage(table->pageDA->pages[i], table->name, i);
+    }
+}
+
+Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
+    I_Rows_DA* i_Rows_DA = command->as.insert->rowsDA; // shorthand
+
+    // create array of N row structs
+    Row* rows = calloc(i_Rows_DA->count, sizeof(Row));
+    
+    // iterate through insert rows
+    for (int i = 0; i < i_Rows_DA->count; i++) {
+
+        Value* values = calloc(table->schema.colCount, sizeof(Value));
+
+        rows[i].isDeleted = false;
+
+        // iterate through schema cols
+        for (int j = 0; j < table->schema.colCount; j++) {
+
+            int mappedIndex = colMap[j];
+
+            // if value is null, and not AUTO_INCREMENT, throw an error. No nulls allowed at this stage
+            if (mappedIndex == -1) {
+                command->errMsg = strdup("AUTO_INCREMENT hasn't been implemented yet");
+                command->type = CMD_ERROR;
+                return NULL;
+            }
+
+            char* rawValue = i_Rows_DA->rows[i].valuesDA->values[mappedIndex];
+
+            if (!rawValue) {
+                command->errMsg = strdup("no value for a particular column");
+                command->type = CMD_ERROR;
+                return NULL;
+            }
+            
+            // coerce value from string into correct type
+            switch (table->schema.colDefs[j].type) {
+                case TYPE_INT:
+                    char* endptr;
+                    int val = (int) strtol(rawValue, &endptr, 10);
+                    if (*endptr != '\0') {
+                        command->errMsg = strdup("int column has non-int value");
+                        command->type = CMD_ERROR;
+                    } else {
+                        values[j].as.intV = val;
+                    }
+                    break;
+
+                case TYPE_BOOL:
+                    if (strcmp(rawValue, "true") == 0) {
+                        values[j].as.boolV = true;
+                    } else if (strcmp(rawValue, "false") == 0) {
+                        values[j].as.boolV = false;
+                    } else {
+                        command->errMsg = strdup("bool column has non-bool value");
+                        command->type = CMD_ERROR;
+                    }
+                    break;
+
+                case TYPE_VARCHAR:
+                    if (strlen(rawValue) >= VARCHAR) {
+                        command->errMsg = strdup("string is too long");
+                        command->type = CMD_ERROR;
+                    } else {
+                        // strdup will choose the 'correct' length - not the length of VARCHAR, leading to garbage values in Page
+                        // values[j].as.strV = strdup(rawValue);
+                        values[j].as.strV = calloc(1, VARCHAR);
+                        strncpy(values[j].as.strV, rawValue, VARCHAR - 1);
+                    }
+                    break;
+                
+                default:
+                    // shouldn't be possible - parser will throw an error first
+                    command->errMsg = strdup("unrecognized type");
+                    command->type = CMD_ERROR;
+            }
+
+            if (command->type == CMD_ERROR) {
+                // free things as required...
+                return NULL;
+            }
+        }
+    
+        rows[i].values = values;
+    }
+    return rows;
+}
+
+// schemaToCmdMap
+// schema: [ "id", "username", "isAdmin" ]
+// cmd: [ "asAdmin" ]
+// expected output: [ -1, -1, 0 ]
+int* createSchemaToCmdMap(Table* table, Command* command) {
+    I_Col_DA* i_Col_DA = command->as.insert->colDA; // shorthand
+
+    // initialize to -1 for testing whether a value exists or not
+    int* colMap = calloc(table->schema.colCount, sizeof(int));
+    for (int i = 0; i < table->schema.colCount; i++) {
+        colMap[i] = -1;
+    }
+
+    for (int i = 0; i < table->schema.colCount; i++) {
+        for (int j = 0; j < i_Col_DA->count; j++) {
+            if (!strcmp(table->schema.colDefs[i].name, i_Col_DA->cols[j]) == 0) continue;
+            colMap[i] = j;
+        }
+    }
+    return colMap;
+}
+
+bool validateInsert(Table* table, Command* command) {
+
+    // validate table exists in DB
+    if (!table) {
+        command->errMsg = strdup("table not found");
+        command->type = CMD_ERROR;
+        return false;
+    }
+
+    I_Col_DA* i_Col_DA = command->as.insert->colDA; // shorthand
+
+    // validate all columns in command present in table schema
+    for (int i = 0; i < i_Col_DA->count; i++) {
+        bool found = false;
+
+        for (int j = 0; j < table->schema.colCount; j++) {
+            if (strcmp(i_Col_DA->cols[i], table->schema.colDefs[j].name) == 0) found = true;
+        }
+
+        if (!found) {
+            command->errMsg = strdup("unrecognized column entered");
+            command->type = CMD_ERROR;
+            return false;
+        }
+    }
+
+    // validate no duplicate column names
+    for (int i = 0; i < i_Col_DA->count; i++) {
+        bool found = false;
+
+        for (int j = i + 1; j < i_Col_DA->count; j++) {
+            if (strcmp(i_Col_DA->cols[i], i_Col_DA->cols[j]) == 0) found = true;
+        }
+
+        if (found) {
+            command->errMsg = strdup("duplicate column entered");
+            command->type = CMD_ERROR;
+            return false;
+        }
+    }
+
+    return true;
+
+}
+
+Table* findTable(TableDA* tableDA, Command* command) {
+    Table* table = NULL;
+
+    for (int i = 0; i < tableDA->count; i++) {
+        if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
+            table = tableDA->tables[i];
+            break;
+        }
+    }
+    return table;
+}
+
+bool insertRecord(TableDA* tableDA, Command* command) {
+
+    Table* table = findTable(tableDA, command);
+
+    if (!validateInsert(table, command)) return false;
+
+    int* colMap = createSchemaToCmdMap(table, command);
+
+    Row* rows = rowStructsFromInsertCmd(table, command, colMap);
+    if (!rows) return false;
+
+    insertRowsIntoPages(table, command, rows);
+
+    return true;
+}
+
+/*
+    SELECT WHERE
+*/
+
+bool validateSelect(Table* table, Command* command) {
+    // validate all columns in command exist in table schema
+
+    // validate no column duplicates
+
+    return true;
+}
+
+S_Col_DA* getSelColsFromSchema(Table* table) {
+    S_Col_DA* colDA = initS_Col_DA(4);
+    for (int i = 0; i < table->schema.colCount; i++) {
+        pushS_Col_DA(colDA, table->schema.colDefs[i].name);
+    }
+    return colDA;
+}
+
+// cmdToSchemaMap
+// cmd: [ "username" ]
+// schema: [ "id", "username", "isAdmin" ]
+// expected output: [ 1 ]
+int* createCmdToSchemaMap(Table* table, Command* command) {
+    S_Col_DA* s_Col_DA = command->as.select->colDA; // shorthand
+
+    // initialize to -1 for testing whether a value exists or not
+    int* colMap = calloc(s_Col_DA->count, sizeof(int));
+    for (int i = 0; i < s_Col_DA->count; i++) {
+        colMap[i] = -1;
+    }
+
+    for (int i = 0; i < s_Col_DA->count; i++) {
+        for (int j = 0; j < table->schema.colCount; j++) {
+            if (!strcmp(s_Col_DA->cols[i], table->schema.colDefs[j].name) == 0) continue;
+            colMap[i] = j;
+        }
+    }
+    return colMap;
+}
+
+int findWhereCol(Table* table, Command* command) {
+    for (int i = 0; i < table->schema.colCount; i++) {
+
+        if (!strcmp(table->schema.colDefs[i].name, command->as.select->w_clause->colName) == 0) continue;
+        return i;
+    }
+    return -1;
+}
+
+bool keepBasedOnWhereClause(Command* command, ColType whereType, Value* rowValue, Value* whereValue, Operator whereOperator) {
+    bool isKeep = false;
+    switch (whereOperator) {
+        case OP_EQ:
+            switch (whereType) {
+                case TYPE_INT:
+                    if (rowValue->as.intV == whereValue->as.intV) isKeep = true;
+                    break;
+                case TYPE_BOOL:
+                    if (rowValue->as.boolV == whereValue->as.boolV) isKeep = true;
+                    break;
+                case TYPE_VARCHAR:
+                    if (strcmp(rowValue->as.strV, whereValue->as.strV) == 0) isKeep = true;
+                    break;
+            }
+    }
+    return isKeep;
+}
+
+Value* convertStringToValue(Command* command, ColType type, char* rawValue) {
+    Value* value = calloc(1, sizeof(Value));
+    switch (type) {
+        case TYPE_INT:
+            char* endptr;
+            int val = (int) strtol(rawValue, &endptr, 10);
+            if (*endptr != '\0') {
+                command->errMsg = strdup("int column has non-int value");
+                command->type = CMD_ERROR;
+            } else {
+                value->as.intV = val;
+            }
+            break;
+
+        case TYPE_BOOL:
+            if (strcmp(rawValue, "true") == 0) {
+                value->as.boolV = true;
+            } else if (strcmp(rawValue, "false") == 0) {
+                value->as.boolV = false;
+            } else {
+                command->errMsg = strdup("bool column has non-bool value");
+                command->type = CMD_ERROR;
+            }
+            break;
+
+        case TYPE_VARCHAR:
+            if (strlen(rawValue) >= VARCHAR) {
+                command->errMsg = strdup("string is too long");
+                command->type = CMD_ERROR;
+            } else {
+                value->as.strV = strdup(rawValue);
+            }
+            break;
+        
+        default:
+            // shouldn't be possible - parser will throw an error first
+            command->errMsg = strdup("unrecognized type");
+            command->type = CMD_ERROR;
+    }
+    return value;
+}
+
+Row* filterBasedOnColumns(Table* table, Command* command, Row* row, int* colMap) {
+    Row* filteredRow = calloc(1, sizeof(Row));
+    filteredRow->isDeleted = row->isDeleted;
+    filteredRow->values = calloc(command->as.select->colDA->count, sizeof(Value));
+
+    for (int i = 0; i < command->as.select->colDA->count; i++) {
+
+        switch (table->schema.colDefs[colMap[i]].type) {
+            case TYPE_INT:
+                filteredRow->values[i].as.intV = row->values[colMap[i]].as.intV;
+                break;
+            case TYPE_BOOL:
+                filteredRow->values[i].as.boolV = row->values[colMap[i]].as.boolV;
+                break;
+            case TYPE_VARCHAR:
+                filteredRow->values[i].as.strV = strdup(row->values[colMap[i]].as.strV);
+                break;
+        }
+    }
+    return filteredRow;
+}
+
+/*
+    get row with all columns
+    if WHERE: decide whether to keep row
+    create a new row consisting of only columns listed in command
+
+    plenty of optimisation possible here, wanted to keep it simple
+        - combine get, filter and WHERE in one operation? (only malloc what needs to be allocated)
+        - deserialize all rows in a single operation rather than 1-by-one?
+            - this means a single large malloc, rather than many small ones
+*/
+RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
+
+    W_Clause* w_clause = command->as.select->w_clause; // shorthand
+
+    RowDA* rowsDA = initRow_DA(4);
+
+    bool hasWhere = (w_clause != NULL);
+    int whereIndex = -1;
+    ColType whereType;
+    Operator whereOperator;
+    Value* whereValue = NULL;
+
+    if (hasWhere) {
+        whereIndex = findWhereCol(table, command);
+        whereType = table->schema.colDefs[whereIndex].type;
+        whereOperator = w_clause->operator;
+        whereValue = convertStringToValue(command, whereType, w_clause->value);
+    }
+    for (int i = 0; i < table->rowCount; i++) {
+
+        Row* row = deserializeRowFromPage(table, i);
+
+        if (hasWhere) {
+            if (!keepBasedOnWhereClause(command, whereType, &row->values[whereIndex], whereValue, whereOperator)) {
+                // freeRow
+                continue;
+            };
+        }
+
+        Row* filteredRow = filterBasedOnColumns(table, command, row, colMap);
+
+        // freeRow
+
+        pushRow_DA(rowsDA, filteredRow);
+    }
+    return rowsDA;
+}
+
+RowDA* selectRecords(TableDA* tableDA, Command* command) {
+    Table* table = findTable(tableDA, command);
+
+    if (!table) {
+        command->errMsg = strdup("table not found");
+        command->type = CMD_ERROR;
+        return NULL;
+    }
+
+    // populate colDA with all cols * was used
+    if (command->as.select->isSelAll) {
+        command->as.select->colDA = getSelColsFromSchema(table);
+    }
+
+    if (!validateSelect(table, command)) return false;
+
+    int* colMap = createCmdToSchemaMap(table, command);
+
+    RowDA* rows = getRowsFromDB(table, command, colMap);
+
+    return rows;
+}
+
+TableDA* dropTable(TableDA* tableDA, Command* command) {
+    Table* table = findTable(tableDA, command);
+
+    if (!table) {
+        command->errMsg = strdup("table not found");
+        command->type = CMD_ERROR;
+        return NULL;
+    }
+
+    int result = deleteTableData(table->name);
     command->type = CMD_ERROR;
-    return false;
-  }
+    switch (result) {
+        case 0:
+            command->type = CMD_DROP;
+            break;
+        case -1:
+            command->errMsg = strdup("failed to delete table metadata");
+            break;
+        case -2:
+            command->errMsg = strdup("failed to delete table data");
+            break;
+        case -3:
+            command->errMsg = strdup("failed to delete table directory");
+            break;
+    }
 
-  int result = deleteTableData(tables->tableList[dropTableIndex]->name);
-  command->type = CMD_ERROR;
-  switch (result) {
-    case 0:
-      command->type = CMD_DROP;
-      break;
-    case -1:
-      command->e_message = strdup("Error: failed to delete table metadata.\n");
-      break;
-    case -2:
-      command->e_message = strdup("Error: failed to delete table data.\n");
-      break;
-    case -3:
-      command->e_message = strdup("Error: failed to delete table directory.\n");
-      break;
-    default:
-  }
+    if (command->type == CMD_ERROR) return tableDA;
 
-  if (command->type == CMD_ERROR) return false;
+    TableDA* newTableDA = initTable_DA(4);
 
-  freeTable(tables->tableList[dropTableIndex]);
+    for (int i = 0; i < tableDA->count; i++) {
+        if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
+            continue;
+        }
+        pushTable_DA(newTableDA, tableDA->tables[i]);
+    }
 
-  for (int i = dropTableIndex; i < tables->tableCount - 1; i++) {
-    tables->tableList[i] = tables->tableList[i + 1];
-  }
-  tables->tableCount--;
-  tables->tableList[tables->tableCount] = NULL;
-  return true;
+    // need to delete table metadata from file
+    return newTableDA;
 }
