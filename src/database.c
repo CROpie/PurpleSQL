@@ -424,21 +424,9 @@ bool validateInsert(Table* table, Command* command) {
 
 }
 
-Table* findTable(TableDA* tableDA, Command* command) {
-    Table* table = NULL;
-
-    for (int i = 0; i < tableDA->count; i++) {
-        if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
-            table = tableDA->tables[i];
-            break;
-        }
-    }
-    return table;
-}
-
 bool insertRecord(TableDA* tableDA, Command* command) {
 
-    Table* table = findTable(tableDA, command);
+    Table* table = findTable(tableDA, command->tableName);
 
     if (!validateInsert(table, command)) return false;
 
@@ -635,7 +623,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
 }
 
 RowDA* selectRecords(TableDA* tableDA, Command* command) {
-    Table* table = findTable(tableDA, command);
+    Table* table = findTable(tableDA, command->tableName);
 
     if (!table) {
         command->errMsg = strdup("table not found");
@@ -658,7 +646,7 @@ RowDA* selectRecords(TableDA* tableDA, Command* command) {
 }
 
 TableDA* dropTable(TableDA* tableDA, Command* command) {
-    Table* table = findTable(tableDA, command);
+    Table* table = findTable(tableDA, command->tableName);
 
     if (!table) {
         command->errMsg = strdup("table not found");
@@ -666,7 +654,7 @@ TableDA* dropTable(TableDA* tableDA, Command* command) {
         return NULL;
     }
 
-    int result = deleteTableData(table->name);
+    int result = deleteTableFiles(table->name);
     command->type = CMD_ERROR;
     switch (result) {
         case 0:

@@ -1,4 +1,4 @@
-#include <stdlib.h>
+#include "repl.h"
 
 char* getTCPInput(int fd) {
 	static char buffer[1024];

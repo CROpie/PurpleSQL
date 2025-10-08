@@ -252,22 +252,26 @@ void dropTableAlgo(TokenArray* arr, Command* command) {
 }
 
 /* MAIN FUNCTION */
-// Command* parseTokenizedSql(char* str) {
+Command* parseTokenizedSql(TokenArray* arr) {
 
-//     char sql[] = "CREATE TABLE myTable(id INT,isDeleted BOOL,message VARCHAR(255));";
+    Command* command = calloc(1, sizeof(Command));
 
-//     char* input = strdup(sql);
+    command->type = getCmdType(arr->tokens[0]);
 
-//     TokenArray* arr = tokenize(sql);
+    switch (command->type) {
+        case CMD_CREATE:
+            createTableAlgo(arr, command);
+            break;
+        case CMD_INSERT:
+            insertIntoAlgo(arr, command);
+            break;
+        case CMD_SELECT:
+            selectWhereAlgo(arr, command);
+            break;
+        case CMD_DROP:
+            dropTableAlgo(arr, command);
+            break;
+    }
 
-//     Command* command = malloc(sizeof(Command));
-
-//     command->type = getCmdType(arr->tokens[0]);
-
-//     switch (command->type) {
-//         case CMD_CREATE:
-//             parseCreate(arr, command);
-//     }
-
-//     return command;
-// }
+    return command;
+}

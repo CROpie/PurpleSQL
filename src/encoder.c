@@ -136,3 +136,44 @@ int deleteTableFiles(char* tableName) {
 
   return 0;
 }
+
+void saveDatabaseMetadata(TableDA* tableDA, char* dbName) {
+    FILE* fp = startWrite(dbName, "db");
+
+    fwrite(&tableDA->count, sizeof(int), 1, fp);
+    fwrite(&tableDA->capacity, sizeof(int), 1, fp);
+
+    for (int i = 0; i < tableDA->count; i++) {
+        char* paddedTableName = calloc(1, MAX_TABLE_NAME);
+        strncpy(paddedTableName, tableDA->tables[i]->name, MAX_TABLE_NAME - 1);
+        fwrite(paddedTableName, sizeof(char), MAX_TABLE_NAME, fp);
+    }
+    fclose(fp);
+}
+
+TableDA* loadDatabase(char* dbName) {
+    FILE* fp = startRead(dbName, "db");
+
+    int count;
+    int capacity;
+
+    if (!fread(&count, sizeof(int), 1, fp)) {
+        count = 0;
+    }
+    if (!fread(&capacity, sizeof(int), 1, fp)) {
+        capacity = 4;
+    }
+
+    TableDA* tableDA = initTable_DA(capacity);
+
+    for (int i = 0; i < count; i++) {
+        char tableName[MAX_TABLE_NAME];
+        fread(&tableName, sizeof(char), MAX_TABLE_NAME, fp);
+        Table* table = loadTableMetadata(tableName);
+        pushTable_DA(tableDA, table);
+    }
+
+    fclose(fp);
+
+    return tableDA;
+}

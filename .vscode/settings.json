@@ -65,6 +65,8 @@
         "sstream": "cpp",
         "stop_token": "cpp",
         "thread": "cpp",
-        "valarray": "cpp"
+        "valarray": "cpp",
+        "in.h": "c",
+        "tokenizer.h": "c"
     }
 }

@@ -14,8 +14,12 @@
 
 void saveTableMetadata(Table* table);
 Table* loadTableMetadata(char* tableName);
+int deleteTableFiles(char* tableName);
 
 void savePage(Page* page, char* tableName, int pageNum);
 Page* loadPage(char* tableName, int pageNum);
+
+void saveDatabaseMetadata(TableDA* tableDA, char* dbName);
+TableDA* loadDatabase(char* dbName);
 
 #endif

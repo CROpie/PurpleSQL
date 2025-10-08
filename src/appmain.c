@@ -7,10 +7,15 @@
 #include <netinet/in.h>
 #include <unistd.h>
 
-#include "repl.h"
+#include "dbstruct.h"
+
+#include "appmain.h"
+
+#include "tokenizer.h"
+#include "parser.h"
 #include "database.h"
 #include "encoder.h"
-#include "appmain.h"
+#include "repl.h"
 
 #include <netinet/in.h>
 #include <netdb.h>
@@ -46,7 +51,7 @@ void* handle_client(void* arg) {
   ClientArgs* args = (ClientArgs*) arg;
 
   int client_fd = args->client_fd;
-  Tables* tables = args->tables;
+  TableDA* tableDA = args->tableDA;
 
   bool isContinue = true;
 
@@ -61,7 +66,8 @@ void* handle_client(void* arg) {
 
     printf("input: %s\n", input);
 
-    Command* command = parseInput(input);
+    TokenArray* tokenArray = tokenize(input);
+    Command* command = parseTokenizedSql(tokenArray);
 
     // not as efficient as using pthread_rwlock_wrlock(&db_lock) or pthread_rwlock_rdlock(&db_lock) depending on read/write, but good enough
     // make it so a only one thread can interact with the DB at a time
@@ -72,66 +78,67 @@ void* handle_client(void* arg) {
     switch (command->type) {
 
       case CMD_CREATE:
-         Table* newTable = createTable(tables, command);
+         Table* newTable = createTable(tableDA, command);
         if (command->type == CMD_ERROR) {
           response = "{\"data\":\"Failed to create table\"}";
-          printf("Failed to create table:\n, %s", command->e_message);
+          printf("Failed to create table:\n, %s", command->errMsg);
         } else {
-          tables->tableList[tables->tableCount++] = newTable;
+          pushTable_DA(tableDA, newTable);
           response = "{\"data\":\"Table creation successful\"}";
           printf("Table creation successful.\n");
-          saveTablesMetadata(tables, "purpleSQL.db");
+          saveTableMetadata(newTable);
+          saveDatabaseMetadata(tableDA, "purpleSQL");
         }
         break;
 
       case CMD_INSERT:
-        if (insertRecord(tables, command)) {
+        if (insertRecord(tableDA, command)) {
           response = "{\"data\":\"Record insertion successful\"}";
           printf("Record insertion successful.\n");
-          saveTablesMetadata(tables, "purpleSQL.db");
+          Table* table = findTable(tableDA, command->tableName);
+          saveTableMetadata(table);
+          saveDatabaseMetadata(tableDA, "purpleSQL");
         } else {
           response = "{\"data\":\"Failed to insert row.\"}";
-          printf("Failed to insert row. %s\n", command->e_message);
+          printf("Failed to insert row. %s\n", command->errMsg);
         }
         break;
 
       case CMD_SELECT:
-        Selection* selection = selectColumns(tables, command); 
+        selectRecords(tableDA, command); 
 
         if (command->type == CMD_ERROR) {
           response = "{\"data\":\"Failed to retrieve data.\"}";
-          printf("Failed to retrieve data. %s\n", command->e_message);
+          printf("Failed to retrieve data. %s\n", command->errMsg);
         } else {
-          response = strdup(selection->encodedString);  
+          response = "{\"data\":\"Got data.\"}";
+          // response = strdup(selection->encodedString);
           // send(client_fd, selection->encodedString, strlen(selection->encodedString), 0);
-          freeSelection(selection);
         }
         break;
 
       case CMD_DROP:
-        if (dropTable(tables, command)) {
+        if (dropTable(tableDA, command)) {
           response = "{\"data\":\"Table deleted successfully\"}";
           printf("Table deleted.\n");
-          saveTablesMetadata(tables, "purpleSQL.db");
+          saveDatabaseMetadata(tableDA, "purpleSQL");
         } else {
           response = "{\"data\":\"Failed to drop table.\"}";
-          printf("%s\n", command->e_message);
+          printf("%s\n", command->errMsg);
         }
         break;
 
-      case CMD_EXIT:
-        response = "{\"data\":\"goodbyte\"}";
-        printf("goodbyte\n");
-        isContinue = false;
-        break;
+      // case CMD_EXIT:
+      //   response = "{\"data\":\"goodbyte\"}";
+      //   printf("goodbyte\n");
+      //   isContinue = false;
+      //   break;
         
       case CMD_UNDEFINED:
       default:
         printf("Unrecognized command\n");
         response = "{\"data\":\"Unrecognized command\"}\n";
     }
-
-    printf("Out of switch\n");
 
     if (response != NULL) {
       ssize_t n = send(client_fd, response, strlen(response), 0);
@@ -141,7 +148,7 @@ void* handle_client(void* arg) {
     }
 
 
-    freeCommand(command);
+    // freeCommand(command);
     pthread_mutex_unlock(&db_mutex);
   }
 
@@ -153,7 +160,7 @@ void* handle_client(void* arg) {
 
 int appMain() {
 
-  Tables* tables = loadTablesMetadata("purpleSQL.db");
+  TableDA* tableDA = loadDatabase("purpleSQL");
 
   int server_fd = startConnection("127.0.0.1", 12345);
   
@@ -170,7 +177,7 @@ int appMain() {
 
     ClientArgs* args = malloc(sizeof(ClientArgs));
     args->client_fd = client_fd;
-    args->tables = tables;
+    args->tableDA = tableDA;
 
     pthread_t tid;
 

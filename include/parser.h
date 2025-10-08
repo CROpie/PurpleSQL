@@ -5,6 +5,8 @@
 #include "tokenizer.h"
 #include "string.h"
 
+Command* parseTokenizedSql(TokenArray* arr);
+
 void createTableAlgo(TokenArray* arr, Command* command);
 void insertIntoAlgo(TokenArray* arr, Command* command);
 void selectWhereAlgo(TokenArray* arr, Command* command);

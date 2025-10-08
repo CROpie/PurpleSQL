@@ -9,6 +9,9 @@
 /* COMMON-USE HELPER FUNCTIONS */
 CmdType getCmdType(char* str) {
     if (strncmp(str, "CREATE", 6) == 0) return CMD_CREATE;
+    if (strncmp(str, "INSERT", 6) == 0) return CMD_INSERT;
+    if (strncmp(str, "SELECT", 6) == 0) return CMD_SELECT;
+    if (strncmp(str, "DROP", 4) == 0) return CMD_DROP;
 
     return CMD_UNDEFINED;
 }
@@ -104,6 +107,18 @@ Table* makeTable(char* tableName) {
     table->name = strdup(tableName);
     table->rowCount = 0;
     table->pageDA = initPage_DA(4);
+    return table;
+}
+
+Table* findTable(TableDA* tableDA, char* tableName) {
+    Table* table = NULL;
+
+    for (int i = 0; i < tableDA->count; i++) {
+        if (strcmp(tableDA->tables[i]->name, tableName) == 0) {
+            table = tableDA->tables[i];
+            break;
+        }
+    }
     return table;
 }
 

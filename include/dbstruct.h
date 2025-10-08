@@ -221,6 +221,7 @@ void pushPage_DA(PageDA* da, Page* page);
 TableDA* initTable_DA(int capacity);
 void pushTable_DA(TableDA* da, Table* table);
 Table* makeTable(char* tableName);
+Table* findTable(TableDA* tableDA, char* tableName);
 
 /* CREATE COMMAND ARRAY FUNCTIONS */
 /* C_Col */

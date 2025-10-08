@@ -5,7 +5,7 @@
 
 typedef struct {
   int client_fd;
-  Tables* tables;
+  TableDA* tableDA;
 } ClientArgs;
 
 int appMain();
