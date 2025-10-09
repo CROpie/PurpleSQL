@@ -1,4 +1,4 @@
-#include "encoder.h"
+#include "persister.h"
 
 void ensureDirExists(char* dirName) {
     struct stat st = {0};
@@ -61,7 +61,7 @@ Table* loadTableMetadata(char* tableName) {
     table->pageDA = calloc(1, sizeof(PageDA));
     table->schema.colDA = calloc(1, sizeof(ColDA));
 
-    ColDA* schemaColDA = table->schema.colDA;
+    ColDA* schemaColDA = table->schema.colDA; // shorthand
 
     strcpy(table->name, tableName);
 
@@ -74,7 +74,7 @@ Table* loadTableMetadata(char* tableName) {
     fread(&table->schema.rowSize, sizeof(int), 1, fp);
     fread(&table->schema.rowsPerPage, sizeof(int), 1, fp);
     fread(&schemaColDA->count, sizeof(int), 1, fp);
-    schemaColDA->cols = calloc(schemaColDA->count, sizeof(Col*));
+    schemaColDA->cols = calloc(schemaColDA->capacity, sizeof(Col*));
 
     int colCount = schemaColDA->count;
     for (int i = 0; i < colCount; i++) {
@@ -83,7 +83,7 @@ Table* loadTableMetadata(char* tableName) {
         fread(col->name, 1, MAX_COL_NAME, fp);
         fread(&col->type, sizeof(ColType), 1, fp);
         fread(&col->attr, sizeof(bool), 8, fp);
-        push_ColDA(schemaColDA, col);
+        schemaColDA->cols[i] = col;
     }
 
     fclose(fp);

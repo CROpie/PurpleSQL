@@ -91,12 +91,6 @@ Command* init_Command(CmdType type) {
     return command;
 }
 
-Table* init_Table(char* tableName) {
-    Table* table = calloc(1, sizeof(Table));
-    table->name = strdup(tableName);
-    return table;
-}
-
 /* PUSH */
 void push_TableDA(TableDA* da, Table* table) {
     if (da->count == da->capacity) {

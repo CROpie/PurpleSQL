@@ -33,7 +33,7 @@ DEPEND = gcc -MM -MG -MF
 CFLAGS = -I. -I$(PATHU) -I$(PATHI) -g -DTEST 
 
 # Application object files used by tests (add all your core src .o files here)
-APP_OBJS = $(PATHO)database.o $(PATHO)repl.o $(PATHO)appmain.o $(PATHO)encoder.o $(PATHO)dbstruct.o $(PATHO)parser.o $(PATHO)tokenizer.o
+APP_OBJS = $(PATHO)database.o $(PATHO)repl.o $(PATHO)appmain.o $(PATHO)persister.o $(PATHO)dbstruct.o $(PATHO)parser.o $(PATHO)tokenizer.o
 
 # Test source files (you can keep this for bulk test file discovery)
 SRCT = $(wildcard $(PATHT)**/*.c)
@@ -59,6 +59,22 @@ test: all
 	@echo "-----------------------\nPASSED:\n-----------------------"
 	@grep -rs PASS $(PATHR) | awk -F':' 'NF>=4 && $$(NF-1) != "" && $$NF != "" {print $$(NF-1) ":" $$NF}' || echo "None"
 	@echo "\nDONE"
+
+test-one:
+	@if [ -z "$(NAME)" ]; then \
+		echo "Usage: make test-one NAME=test_name"; \
+		exit 1; \
+	fi
+	@echo "Running test: $(NAME)"
+	@./build/$(NAME)
+
+test-persist:
+	@echo "Running test: Persist"
+	@./build/persister/test_persist.out
+
+test-persist-debug:
+	@echo "Running test: Persist"
+	@gdb -tui ./build/persister/test_persist.out
 
 # Run main application
 run: $(MAIN_OUTPUT)

@@ -2,27 +2,17 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
-
 #include <sys/socket.h>
+#include <sys/types.h>
 #include <netinet/in.h>
 #include <unistd.h>
-
-#include "dbstruct.h"
-
-#include "appmain.h"
-
-#include "tokenizer.h"
-#include "parser.h"
-#include "database.h"
-#include "encoder.h"
-#include "repl.h"
-
 #include <netinet/in.h>
 #include <netdb.h>
-#include <sys/types.h>
 #include <arpa/inet.h>
 
 #include <pthread.h>
+
+#include "appmain.h"
 
 #define PORT 12345
 

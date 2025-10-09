@@ -1,7 +1,12 @@
-#ifndef MAIN_H
-#define MAIN_H
+#ifndef APPMAIN_H
+#define APPMAIN_H
 
-# include "database.h"
+#include "dbstruct.h"
+#include "tokenizer.h"
+#include "parser.h"
+#include "database.h"
+#include "persister.h"
+#include "repl.h"
 
 typedef struct {
   int client_fd;

@@ -229,12 +229,10 @@ Table* createTable(TableDA* tableDA, Command* command) {
 
     if (!validateCreate(tableDA, command)) return NULL;
 
-    Table* table = init_Table(command->tableName);
+    Table* table = make_Table(command->tableName);
 
     table->schema.colDA = deepCopyCols(command);
     if (!table->schema.colDA) return NULL;
-
-    table->pageDA = init_PageDA(1);
 
     size_t rowSize = calcRowValuesSize(&table->schema) + calcRowMetadataSize();
 

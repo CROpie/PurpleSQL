@@ -7,7 +7,7 @@
 #include <stdbool.h>
 
 #include "dbstruct.h"
-#include "encoder.h"
+#include "persister.h"
 
 Table* createTable(TableDA* tables, Command* command);
 bool insertRecord(TableDA* tableDA, Command* command);

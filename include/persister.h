@@ -1,5 +1,5 @@
-#ifndef ENCODER_H
-#define ENCODER_H
+#ifndef PERSISTER_H
+#define PERSISTER_H
 
 #include <sys/stat.h> // mkdir
 #include <unistd.h> // rmdir
@@ -7,6 +7,7 @@
 #include <errno.h>
 
 #include "dbstruct.h"
+#include "database.h"
 
 #define DB_DIR "data"
 #define MAX_DIR 64

@@ -67,6 +67,8 @@
         "thread": "cpp",
         "valarray": "cpp",
         "in.h": "c",
-        "tokenizer.h": "c"
+        "tokenizer.h": "c",
+        "stat.h": "c",
+        "appmain.h": "c"
     }
 }
