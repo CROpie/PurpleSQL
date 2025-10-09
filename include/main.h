@@ -7,12 +7,11 @@
 #include "database.h"
 #include "persister.h"
 #include "repl.h"
+#include "controller.h"
 
 typedef struct {
   int client_fd;
   TableDA* tableDA;
 } ClientArgs;
-
-int appMain();
 
 #endif

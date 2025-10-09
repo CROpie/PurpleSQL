@@ -1,0 +1,73 @@
+#include "./unity/src/unity.h"
+
+#include <string.h>
+#include <stdlib.h>
+
+#include "controller.h"
+
+#define DB_NAME "ctrlTest"
+
+TableDA* tableDA;
+
+void setUp(void) {
+    
+}
+
+void tearDown(void) {}
+
+void test_clean_slate(void) {
+    remove("data/ctrlTable/ctrlTable.db");
+    remove("data/ctrlTable/ctrlTable.meta");
+    remove("data/ctrlTest/ctrlTest.db");
+}
+
+void test_create_table(void) {
+    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+
+    char createSQL[] = "CREATE TABLE ctrlTable ( id INT, username VARCHAR, isAdmin BOOL );";
+    char* input = strdup(createSQL);
+
+    char* response = run(tableDA, input, DB_NAME);
+
+    printf("response: %s\n", response);
+
+    Table* table = findTable(tableDA, "ctrlTable");
+
+    TEST_ASSERT_EQUAL_INT(0, table->rowCount);
+    TEST_ASSERT_EQUAL_INT(3, table->schema.colDA->count);
+}
+
+void test_insert_table(void) {
+    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+
+    char insertSQL[] = "INSERT INTO ctrlTable ( id, username, isAdmin ) VALUES ( 1, 'Chris', true ), ( 2, 'Leah', false );";
+    char* input = strdup(insertSQL);
+
+    char* response = run(tableDA, input, DB_NAME);
+
+    printf("response: %s\n", response);
+
+    Table* table = findTable(tableDA, "ctrlTable");
+
+    TEST_ASSERT_EQUAL_INT(2, table->rowCount);
+}
+
+void test_select_table(void) {
+    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+
+    char insertSQL[] = "SELECT * FROM ctrlTable;";
+    char* input = strdup(insertSQL);
+
+    char* response = run(tableDA, input, DB_NAME);
+
+    printf("response: %s\n", response);
+}
+
+
+int main(void) {
+    UNITY_BEGIN();
+    RUN_TEST(test_clean_slate);
+    RUN_TEST(test_create_table);
+    RUN_TEST(test_insert_table);
+    RUN_TEST(test_select_table);
+}

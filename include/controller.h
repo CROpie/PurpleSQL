@@ -1,0 +1,13 @@
+#ifndef CONTROLLER_H
+#define CONTROLLER_H
+
+#include "dbstruct.h"
+#include "tokenizer.h"
+#include "parser.h"
+#include "database.h"
+#include "persister.h"
+#include "repl.h"
+
+char* run(TableDA* tableDA, char* input, char* dbName);
+
+#endif

@@ -12,7 +12,8 @@ void tearDown(void) {}
 void test_remove_data(void) {
     remove("data/unitTestTable/unitTestTable.db");
     remove("data/unitTestTable/unitTestTable.meta");
-    remove("data/unitTestDatabase/unitTestDatabase.db");}
+    remove("data/unitTestDatabase/unitTestDatabase.db");
+}
 
 // Create in-memory table
 // Save DB metadata
