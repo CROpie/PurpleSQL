@@ -33,7 +33,7 @@ DEPEND = gcc -MM -MG -MF
 CFLAGS = -I. -I$(PATHU) -I$(PATHI) -g -DTEST 
 
 # Application object files used by tests (add all your core src .o files here)
-APP_OBJS = $(PATHO)database.o $(PATHO)repl.o $(PATHO)controller.o $(PATHO)persister.o $(PATHO)dbstruct.o $(PATHO)parser.o $(PATHO)tokenizer.o
+APP_OBJS = $(PATHO)database.o $(PATHO)repl.o $(PATHO)controller.o $(PATHO)persister.o $(PATHO)dbstruct.o $(PATHO)parser.o $(PATHO)tokenizer.o $(PATHO)jsonencoder.o
 
 # Test source files (you can keep this for bulk test file discovery)
 SRCT = $(wildcard $(PATHT)**/*.c)

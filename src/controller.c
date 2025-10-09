@@ -51,13 +51,14 @@ char* run(TableDA* tableDA, char* input, char* dbName) {
         break;
 
       case CMD_SELECT:
-        selectRecords(tableDA, command); 
+        SelectResponse* selectResponse = selectRecords(tableDA, command); 
 
-        if (command->type == CMD_ERROR) {
+        if (command->type == CMD_ERROR || !selectResponse) {
           response = "{\"data\":\"Failed to retrieve data.\"}";
           printf("Failed to retrieve data. %s\n", command->errMsg);
         } else {
-          response = "{\"data\":\"Got data.\"}";
+          // response = "{\"data\":\"Got data.\"}";
+          response = encodeSelectionToJSON(selectResponse);
           // response = strdup(selection->encodedString);
           // send(client_fd, selection->encodedString, strlen(selection->encodedString), 0);
         }

@@ -69,6 +69,7 @@
         "in.h": "c",
         "tokenizer.h": "c",
         "stat.h": "c",
-        "appmain.h": "c"
+        "appmain.h": "c",
+        "persister.h": "c"
     }
 }

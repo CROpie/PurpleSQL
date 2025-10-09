@@ -1,7 +1,7 @@
 #include "repl.h"
 
 char* getTCPInput(int fd) {
-	static char buffer[1024];
+	static char buffer[MAX_USER_INPUT];
 	int bytes_read = recv(fd, buffer, sizeof(buffer) - 1, 0);
 	if (bytes_read <= 0) return NULL;
 

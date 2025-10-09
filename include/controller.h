@@ -7,6 +7,7 @@
 #include "database.h"
 #include "persister.h"
 #include "repl.h"
+#include "jsonencoder.h"
 
 char* run(TableDA* tableDA, char* input, char* dbName);
 

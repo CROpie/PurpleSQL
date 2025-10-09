@@ -488,6 +488,8 @@ int* createCmdToSchemaMap(Table* table, Command* command) {
     for (int i = 0; i < cmdColDA->count; i++) {
         for (int j = 0; j < schemaColDA->count; j++) {
             if (!strcmp(cmdColDA->cols[i]->name, schemaColDA->cols[j]->name) == 0) continue;
+            // append type to cmdColDA (for printing JSON)
+            cmdColDA->cols[i]->type = schemaColDA->cols[j]->type;
             colMap[i] = j;
         }
     }
@@ -646,7 +648,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
     return rowsDA;
 }
 
-RowDA* selectRecords(TableDA* tableDA, Command* command) {
+SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
     Table* table = findTable(tableDA, command->tableName);
 
     if (!table) {
@@ -660,13 +662,17 @@ RowDA* selectRecords(TableDA* tableDA, Command* command) {
         command->as.select->colDA = copyColDAFromSchema(table);
     }
 
-    if (!validateSelect(table, command)) return false;
+    if (!validateSelect(table, command)) return NULL;
 
     int* colMap = createCmdToSchemaMap(table, command);
 
-    RowDA* rows = getRowsFromDB(table, command, colMap);
+    RowDA* rowDA = getRowsFromDB(table, command, colMap);
 
-    return rows;
+    SelectResponse* selectResponse = calloc(1, sizeof(SelectResponse));
+    selectResponse->colDA = command->as.select->colDA;
+    selectResponse->rowDA = rowDA;
+
+    return selectResponse;
 }
 
 TableDA* dropTable(TableDA* tableDA, Command* command) {

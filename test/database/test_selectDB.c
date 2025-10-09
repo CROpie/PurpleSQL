@@ -37,7 +37,9 @@ void test_select_all_one_row_one_col(void) {
     table->pageDA->count++;
     table->rowCount++;
 
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
@@ -76,7 +78,9 @@ void test_select_all_one_row_three_cols(void) {
     serializeRowToPage(table, table->pageDA->pages[0], row);
     table->rowCount++;
 
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
@@ -124,7 +128,9 @@ void test_select_all_three_rows_one_col(void) {
     serializeRowToPage(table, table->pageDA->pages[0], row3);
     table->rowCount++;
 
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+
     Row* rowZero = rowDA->rows[0];
     Row* rowOne = rowDA->rows[1];
     Row* rowTwo = rowDA->rows[2];
@@ -174,7 +180,9 @@ void test_select_one_one_row_three_cols(void) {
     push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED));
 
     // ASSERTIONS
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
@@ -218,7 +226,9 @@ void test_select_two_random_order_one_row_three_cols(void) {
     push_ColDA(cmd->as.select->colDA, make_Col("id", TYPE_UNDEFINED));
 
     // ASSERTIONS
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
@@ -269,7 +279,9 @@ void test_select_all_three_rows_one_col_where_col_eq(void) {
     cmd->as.select->w_clause->operator = OP_EQ;
     cmd->as.select->w_clause->value = strdup("456");
 
-    RowDA* rowDA = selectRecords(tableDA, cmd);
+    SelectResponse* selectResponse = selectRecords(tableDA, cmd);
+    RowDA* rowDA = selectResponse->rowDA;
+    
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);

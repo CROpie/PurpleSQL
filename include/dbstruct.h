@@ -169,6 +169,13 @@ typedef struct {
     } as;
 } Command;
 
+// want to encode into JSON in main function
+// to do this need both colDA and rowDA
+typedef struct {
+    ColDA* colDA;
+    RowDA* rowDA;
+} SelectResponse;
+
 /* Helpers */
 
 CmdType getCmdType(char* str);
@@ -186,7 +193,6 @@ ValueDA* init_ValueDA(int capacity);
 PageDA* init_PageDA(int capacity);
 
 Command* init_Command(CmdType type);
-Table* init_Table(char* tableName);
 
 /* Not sure if these are worthwhile...*/
 // CreateCmd* init_CreateCmd();
