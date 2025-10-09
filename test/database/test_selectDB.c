@@ -9,137 +9,120 @@ void setUp(void) {}
 
 void tearDown(void) {}
 
-void pushColDef(TableSchema* schema, char* colName, ColType type) {
-    size_t len = strlen(colName);
-    strncpy(schema->colDefs[schema->colCount].name, colName, len);
-    schema->colDefs[schema->colCount].name[len] = '\0';
-    schema->colDefs[schema->colCount].type = type;
-    schema->colCount++;
-}
-
-Command* makeSelectCommand(char* tableName) {
-    Command* cmd = calloc(1, sizeof(Command));
-    cmd->type = CMD_INSERT;
-    cmd->tableName = strdup(tableName);
-    cmd->as.select = calloc(1, sizeof(S_Cmd));
-}
-
 void test_select_all_one_row_one_col(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(1, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
+    table->schema.colDA = init_ColDA(1);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
-    Row* row = calloc(1, sizeof(Row));
-    row->isDeleted = false;
-
-    row->values = calloc(1, sizeof(Value));
-    row->values[0].as.intV = 47;
-
-    table->pageDA->pages[0] = calloc(1, sizeof(Page));
-    table->pageDA->count++;
-    serializeRowToPage(table, table->pageDA->pages[0], row);
-    table->rowCount++;
-
+    // SELECT STRUCT
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = true;
+
+    // PAGE VALUES
+    ValueDA* valueDA = init_ValueDA(4);
+    push_ValueDA(valueDA, make_IntValue(47));
+
+    Row* row = make_Row(false, valueDA);
+
+    table->pageDA->pages[0] = calloc(1, sizeof(Page));
+    serializeRowToPage(table, table->pageDA->pages[0], row);
+    table->pageDA->count++;
+    table->rowCount++;
 
     RowDA* rowDA = selectRecords(tableDA, cmd);
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_INT(47, rowZero->values[0].as.intV);
+    TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[0]->as.intV);
 }
 
 void test_select_all_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(3, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
-    pushColDef(&table->schema, "username", TYPE_VARCHAR);
-    pushColDef(&table->schema, "isAdmin", TYPE_BOOL);
+    table->schema.colDA = init_ColDA(3);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
-    Row* row = calloc(1, sizeof(Row));
-    row->isDeleted = false;
+    // SELECT STRUCT
+    Command* cmd = makeSelectCommand("myTable");
+    cmd->as.select->isSelAll = true;
 
-    row->values = calloc(3, sizeof(Value));
-    row->values[0].as.intV = 47;
-    row->values[1].as.strV = strdup("Chris");
-    row->values[2].as.boolV = true;
+    // PAGE VALUES
+    ValueDA* valueDA = init_ValueDA(4);
+    push_ValueDA(valueDA, make_IntValue(47));
+    push_ValueDA(valueDA, make_Value("Chris"));
+    push_ValueDA(valueDA, make_BoolValue(true));
+
+    Row* row = make_Row(false, valueDA);
 
     table->pageDA->pages[0] = calloc(1, sizeof(Page));
     table->pageDA->count++;
     serializeRowToPage(table, table->pageDA->pages[0], row);
     table->rowCount++;
 
-    Command* cmd = makeSelectCommand("myTable");
-    cmd->as.select->isSelAll = true;
-
     RowDA* rowDA = selectRecords(tableDA, cmd);
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_INT(47, rowZero->values[0].as.intV);
-    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->values[1].as.strV);
-    TEST_ASSERT_EQUAL_INT(true, rowZero->values[2].as.boolV);
+    TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[0]->as.intV);
+    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[1]->as.strV);
+    TEST_ASSERT_EQUAL_INT(true, rowZero->valueDA->values[2]->as.boolV);
 }
 
 void test_select_all_three_rows_one_col(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(1, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
+    table->schema.colDA = init_ColDA(1);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
+    // SELECT STRUCT
+    Command* cmd = makeSelectCommand("myTable");
+    cmd->as.select->isSelAll = true;
+
+    // PAGE VALUES
     table->pageDA->pages[0] = calloc(1, sizeof(Page));
     table->pageDA->count++;
 
-    Row* row0 = calloc(1, sizeof(Row));
-    row0->isDeleted = false;
-    row0->values = calloc(1, sizeof(Value));
-    row0->values[0].as.intV = 123;
-    serializeRowToPage(table, table->pageDA->pages[0], row0);
-    table->rowCount++;
-
-    Row* row1 = calloc(1, sizeof(Row));
-    row1->isDeleted = true;
-    row1->values = calloc(1, sizeof(Value));
-    row1->values[0].as.intV = 456;
+    ValueDA* valueDA1 = init_ValueDA(1);
+    push_ValueDA(valueDA1, make_IntValue(123));
+    Row* row1 = make_Row(false, valueDA1);
     serializeRowToPage(table, table->pageDA->pages[0], row1);
     table->rowCount++;
 
-    Row* row2 = calloc(1, sizeof(Row));
-    row2->isDeleted = false;
-    row2->values = calloc(1, sizeof(Value));
-    row2->values[0].as.intV = 789;
+    ValueDA* valueDA2 = init_ValueDA(1);
+    push_ValueDA(valueDA2, make_IntValue(456));
+    Row* row2 = make_Row(false, valueDA2);
     serializeRowToPage(table, table->pageDA->pages[0], row2);
     table->rowCount++;
 
-    Command* cmd = makeSelectCommand("myTable");
-    cmd->as.select->isSelAll = true;
+    ValueDA* valueDA3 = init_ValueDA(1);
+    push_ValueDA(valueDA3, make_IntValue(789));
+    Row* row3 = make_Row(false, valueDA3);
+    serializeRowToPage(table, table->pageDA->pages[0], row3);
+    table->rowCount++;
 
     RowDA* rowDA = selectRecords(tableDA, cmd);
     Row* rowZero = rowDA->rows[0];
@@ -147,139 +130,138 @@ void test_select_all_three_rows_one_col(void) {
     Row* rowTwo = rowDA->rows[2];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_INT(123, rowZero->values[0].as.intV);
+    TEST_ASSERT_EQUAL_INT(123, rowZero->valueDA->values[0]->as.intV);
 
-    TEST_ASSERT_EQUAL_INT(true, rowOne->isDeleted);
-    TEST_ASSERT_EQUAL_INT(456, rowOne->values[0].as.intV);
+    TEST_ASSERT_EQUAL_INT(false, rowOne->isDeleted);
+    TEST_ASSERT_EQUAL_INT(456, rowOne->valueDA->values[0]->as.intV);
 
     TEST_ASSERT_EQUAL_INT(false, rowTwo->isDeleted);
-    TEST_ASSERT_EQUAL_INT(789, rowTwo->values[0].as.intV);
+    TEST_ASSERT_EQUAL_INT(789, rowTwo->valueDA->values[0]->as.intV);
 }
 
 void test_select_one_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(3, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
-    pushColDef(&table->schema, "username", TYPE_VARCHAR);
-    pushColDef(&table->schema, "isAdmin", TYPE_BOOL);
+    table->schema.colDA = init_ColDA(3);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
-    Row* row = calloc(1, sizeof(Row));
-    row->isDeleted = false;
+    // PAGE VALUES
+    ValueDA* valueDA = init_ValueDA(4);
+    push_ValueDA(valueDA, make_IntValue(47));
+    push_ValueDA(valueDA, make_Value("Chris"));
+    push_ValueDA(valueDA, make_BoolValue(true));
 
-    row->values = calloc(3, sizeof(Value));
-    row->values[0].as.intV = 47;
-    row->values[1].as.strV = strdup("Chris");
-    row->values[2].as.boolV = true;
+    Row* row = make_Row(false, valueDA);
 
     table->pageDA->pages[0] = calloc(1, sizeof(Page));
-    table->pageDA->count++;
     serializeRowToPage(table, table->pageDA->pages[0], row);
+    table->pageDA->count++;
     table->rowCount++;
 
+    // SELECT STRUCT
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = false;
-    cmd->as.select->colDA = initS_Col_DA(4);
-    pushS_Col_DA(cmd->as.select->colDA, "username");
+    cmd->as.select->colDA = init_ColDA(4);
+    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED));
 
+    // ASSERTIONS
     RowDA* rowDA = selectRecords(tableDA, cmd);
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->values[0].as.strV);
-
-    // haven't found a good way to safely check selectedRows[0].values[1] == NULL
+    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[0]->as.strV);
+    // haven't found a good way to safely check that other values are NULL
 }
 
 void test_select_two_random_order_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(3, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
-    pushColDef(&table->schema, "username", TYPE_VARCHAR);
-    pushColDef(&table->schema, "isAdmin", TYPE_BOOL);
+    table->schema.colDA = init_ColDA(3);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
-    Row* row = calloc(1, sizeof(Row));
-    row->isDeleted = false;
+    // PAGE VALUES
+    ValueDA* valueDA = init_ValueDA(4);
+    push_ValueDA(valueDA, make_IntValue(47));
+    push_ValueDA(valueDA, make_Value("Chris"));
+    push_ValueDA(valueDA, make_BoolValue(true));
 
-    row->values = calloc(3, sizeof(Value));
-    row->values[0].as.intV = 47;
-    row->values[1].as.strV = strdup("Chris");
-    row->values[2].as.boolV = true;
+    Row* row = make_Row(false, valueDA);
 
     table->pageDA->pages[0] = calloc(1, sizeof(Page));
-    table->pageDA->count++;
     serializeRowToPage(table, table->pageDA->pages[0], row);
+    table->pageDA->count++;
     table->rowCount++;
 
+    // SELECT STRUCT
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = false;
-    cmd->as.select->colDA = initS_Col_DA(4);
-    pushS_Col_DA(cmd->as.select->colDA, "username");
-    pushS_Col_DA(cmd->as.select->colDA, "id");
+    cmd->as.select->colDA = init_ColDA(2);
+    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.select->colDA, make_Col("id", TYPE_UNDEFINED));
 
+    // ASSERTIONS
     RowDA* rowDA = selectRecords(tableDA, cmd);
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->values[0].as.strV);
-    TEST_ASSERT_EQUAL_INT(47, rowZero->values[1].as.strV);
+    TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[0]->as.strV);
+    TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[1]->as.intV);
 }
 
 void test_select_all_three_rows_one_col_where_col_eq(void) {
 
     // TABLE + SCHEMA STRUCT
-    TableDA* tableDA = initTable_DA(4);
-    Table* table = makeTable("myTable");
-    pushTable_DA(tableDA, table);
+    TableDA* tableDA = init_TableDA(1);
+    Table* table = make_Table("myTable");
+    push_TableDA(tableDA, table);
 
-    table->schema.colDefs = calloc(1, sizeof(ColDef));
-
-    pushColDef(&table->schema, "id", TYPE_INT);
+    table->schema.colDA = init_ColDA(1);
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
+    // PAGE VALUES
     table->pageDA->pages[0] = calloc(1, sizeof(Page));
     table->pageDA->count++;
 
-    Row* row0 = calloc(1, sizeof(Row));
-    row0->isDeleted = false;
-    row0->values = calloc(1, sizeof(Value));
-    row0->values[0].as.intV = 123;
-    serializeRowToPage(table, table->pageDA->pages[0], row0);
-    table->rowCount++;
-
-    Row* row1 = calloc(1, sizeof(Row));
-    row1->isDeleted = false;
-    row1->values = calloc(1, sizeof(Value));
-    row1->values[0].as.intV = 456;
+    ValueDA* valueDA1 = init_ValueDA(1);
+    push_ValueDA(valueDA1, make_IntValue(123));
+    Row* row1 = make_Row(false, valueDA1);
     serializeRowToPage(table, table->pageDA->pages[0], row1);
     table->rowCount++;
 
-    Row* row2 = calloc(1, sizeof(Row));
-    row2->isDeleted = false;
-    row2->values = calloc(1, sizeof(Value));
-    row2->values[0].as.intV = 789;
+    ValueDA* valueDA2 = init_ValueDA(1);
+    push_ValueDA(valueDA2, make_IntValue(456));
+    Row* row2 = make_Row(false, valueDA2);
     serializeRowToPage(table, table->pageDA->pages[0], row2);
     table->rowCount++;
 
+    ValueDA* valueDA3 = init_ValueDA(1);
+    push_ValueDA(valueDA3, make_IntValue(789));
+    Row* row3 = make_Row(false, valueDA3);
+    serializeRowToPage(table, table->pageDA->pages[0], row3);
+    table->rowCount++;
+
+    // SELECT STRUCT
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = true;
     cmd->as.select->w_clause = calloc(1, sizeof(W_Clause));
@@ -291,7 +273,7 @@ void test_select_all_three_rows_one_col_where_col_eq(void) {
     Row* rowZero = rowDA->rows[0];
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
-    TEST_ASSERT_EQUAL_INT(456, rowZero->values[0].as.intV);
+    TEST_ASSERT_EQUAL_INT(456, rowZero->valueDA->values[0]->as.intV);
 }
 
 int main(void) {

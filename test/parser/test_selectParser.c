@@ -45,8 +45,8 @@ void test_cmd_parse_select_specific(void) {
 
     TEST_ASSERT_EQUAL_INT(CMD_SELECT, cmd->type);
     TEST_ASSERT_EQUAL_INT(false, cmd->as.select->isSelAll);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->colDA->cols[0]);
-    TEST_ASSERT_EQUAL_STRING("message", cmd->as.select->colDA->cols[1]);
+    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->colDA->cols[0]->name);
+    TEST_ASSERT_EQUAL_STRING("message", cmd->as.select->colDA->cols[1]->name);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
     TEST_ASSERT_NULL(cmd->as.select->w_clause);
 
@@ -93,8 +93,8 @@ void test_cmd_parse_select_specific_where_eq(void) {
 
     TEST_ASSERT_EQUAL_INT(CMD_SELECT, cmd->type);
     TEST_ASSERT_EQUAL_INT(false, cmd->as.select->isSelAll);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->colDA->cols[0]);
-    TEST_ASSERT_EQUAL_STRING("message", cmd->as.select->colDA->cols[1]);
+    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->colDA->cols[0]->name);
+    TEST_ASSERT_EQUAL_STRING("message", cmd->as.select->colDA->cols[1]->name);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
     TEST_ASSERT_NOT_NULL(cmd->as.select->w_clause);
     TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->w_clause->colName);
@@ -112,5 +112,4 @@ int main(void) {
 
     RUN_TEST(test_cmd_parse_select_all_where_eq);
     RUN_TEST(test_cmd_parse_select_specific_where_eq);
-
 }

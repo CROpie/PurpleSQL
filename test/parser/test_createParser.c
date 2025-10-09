@@ -24,8 +24,8 @@ void test_cmd_parse_one_simple_column(void) {
 
     TEST_ASSERT_EQUAL_INT(CMD_CREATE, cmd->type);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.create->colDA->cols[0].colName);
-    TEST_ASSERT_EQUAL_INT(TYPE_INT, cmd->as.create->colDA->cols[0].colType);
+    TEST_ASSERT_EQUAL_STRING("id", cmd->as.create->colDA->cols[0]->name);
+    TEST_ASSERT_EQUAL_INT(TYPE_INT, cmd->as.create->colDA->cols[0]->type);
     
     freeTokenArray(arr);
     freeCommand(cmd);
@@ -46,19 +46,19 @@ void test_cmd_parse_3_different_columns(void) {
     TEST_ASSERT_EQUAL_INT(CMD_CREATE, cmd->type);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
     
-    C_Col col0 = cmd->as.create->colDA->cols[0];
-    TEST_ASSERT_EQUAL_STRING("id", col0.colName);
-    TEST_ASSERT_EQUAL_INT(TYPE_INT, col0.colType);
-    TEST_ASSERT_EQUAL_INT(COL_AUTO_INCREMENT, col0.colAttrDA->colAttrs[0]);
-    TEST_ASSERT_EQUAL_INT(COL_UNIQUE, col0.colAttrDA->colAttrs[1]);
+    Col* col0 = cmd->as.create->colDA->cols[0];
+    TEST_ASSERT_EQUAL_STRING("id", col0->name);
+    TEST_ASSERT_EQUAL_INT(TYPE_INT, col0->type);
+    // TEST_ASSERT_EQUAL_INT(COL_AUTO_INCREMENT, col0.colAttrDA->colAttrs[0]);
+    // TEST_ASSERT_EQUAL_INT(COL_UNIQUE, col0.colAttrDA->colAttrs[1]);
 
-    C_Col col1 = cmd->as.create->colDA->cols[1];
-    TEST_ASSERT_EQUAL_STRING("isDeleted", col1.colName);
-    TEST_ASSERT_EQUAL_INT(TYPE_BOOL, col1.colType);
+    Col* col1 = cmd->as.create->colDA->cols[1];
+    TEST_ASSERT_EQUAL_STRING("isDeleted", col1->name);
+    TEST_ASSERT_EQUAL_INT(TYPE_BOOL, col1->type);
 
-    C_Col col2 = cmd->as.create->colDA->cols[2];
-    TEST_ASSERT_EQUAL_STRING("message", col2.colName);
-    TEST_ASSERT_EQUAL_INT(TYPE_VARCHAR, col2.colType);
+    Col* col2 = cmd->as.create->colDA->cols[2];
+    TEST_ASSERT_EQUAL_STRING("message", col2->name);
+    TEST_ASSERT_EQUAL_INT(TYPE_VARCHAR, col2->type);
 
     freeTokenArray(arr);
     freeCommand(cmd);

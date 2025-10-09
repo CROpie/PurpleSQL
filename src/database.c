@@ -13,7 +13,7 @@ Page* lazyLoadPage(Table* table, int rowIndex) {
     // if page hasn't been created yet, add a new page to array and return the blank page
     if (pageNumber == table->pageDA->count) {
         Page* page = calloc(1, sizeof(Page));
-        pushPage_DA(table->pageDA, page);
+        push_PageDA(table->pageDA, page);
         return page;
     }
 
@@ -29,6 +29,7 @@ Page* lazyLoadPage(Table* table, int rowIndex) {
 // get only a subset of rows from DB
 // this function will not work if there is a WHERE clause
 // because WHERE needs to run after row is deserialized but before columns are filtered
+/*
 Row* deserializeRowFromPageByCol(Table* table, Command* command, int rowIndex, int* colMap) {
 
     S_Col_DA* colDA = command->as.select->colDA; // shorthand
@@ -75,13 +76,15 @@ Row* deserializeRowFromPageByCol(Table* table, Command* command, int rowIndex, i
     }
     return row;
 }
+*/
 
 // get all rows from DB
 // used if there is a WHERE clause to deal with
 Row* deserializeRowFromPage(Table* table, int rowIndex) {
+    ColDA* schemaColDA = table->schema.colDA;
 
     Row* row = calloc(1, sizeof(Row));
-    row->values = calloc(table->schema.colCount, sizeof(Value));
+    row->valueDA = init_ValueDA(table->schema.colDA->count);
     
     Page* page = lazyLoadPage(table, rowIndex);
 
@@ -91,23 +94,28 @@ Row* deserializeRowFromPage(Table* table, int rowIndex) {
     memcpy(&row->isDeleted, &page->data[offset], sizeof(bool));
     offset += sizeof(bool);
 
-    for (int i = 0; i < table->schema.colCount; i++) {
+    for (int i = 0; i < schemaColDA->count; i++) {
+        
+        Value* value = calloc(1, sizeof(Value));
 
-        switch (table->schema.colDefs[i].type) {
+        switch (schemaColDA->cols[i]->type) {
             case TYPE_INT:
-                memcpy(&row->values[i].as.intV, &page->data[offset], sizeof(int));
+                memcpy(&value->as.intV, &page->data[offset], sizeof(int));
                 offset += sizeof(int);
                 break;
             case TYPE_BOOL:
-                memcpy(&row->values[i].as.boolV, &page->data[offset], sizeof(bool));
+                memcpy(&value->as.boolV, &page->data[offset], sizeof(bool));
                 offset += sizeof(bool);
                 break;
             case TYPE_VARCHAR:
-                row->values[i].as.strV = calloc(1, VARCHAR);
-                memcpy(row->values[i].as.strV, &page->data[offset], VARCHAR);
+                value->as.strV = calloc(1, VARCHAR);
+                memcpy(value->as.strV, &page->data[offset], VARCHAR);
                 offset += VARCHAR;
                 break;
         }
+
+
+        push_ValueDA(row->valueDA, value);
     }
     return row;
 }
@@ -121,19 +129,21 @@ void serializeRowToPage(Table* table, Page* page, Row* row) {
     memcpy(&page->data[offset], &row->isDeleted, sizeof(bool));
     offset += sizeof(bool);
 
-    for (int i = 0; i < table->schema.colCount; i++) {
+    for (int i = 0; i < table->schema.colDA->count; i++) {
 
-        switch (table->schema.colDefs[i].type) {
+        Value* value = row->valueDA->values[i];
+
+        switch (table->schema.colDA->cols[i]->type) {
             case TYPE_INT:
-                memcpy(&page->data[offset], &row->values[i].as.intV, sizeof(int));
+                memcpy(&page->data[offset], &value->as.intV, sizeof(int));
                 offset += sizeof(int);
                 break;
             case TYPE_BOOL:
-                memcpy(&page->data[offset], &row->values[i].as.boolV, sizeof(bool));
+                memcpy(&page->data[offset], &value->as.boolV, sizeof(bool));
                 offset += sizeof(bool);
                 break;
             case TYPE_VARCHAR:
-                memcpy(&page->data[offset], row->values[i].as.strV, VARCHAR);
+                memcpy(&page->data[offset], value->as.strV, VARCHAR);
                 offset += VARCHAR;
                 break;
         }
@@ -154,8 +164,8 @@ size_t calcRowMetadataSize() {
 /* Could perform this during col iteration in createTable(), want to keep it separate */
 size_t calcRowValuesSize(TableSchema* schema) {
     size_t rowValuesSize = 0;
-    for (int i = 0; i < schema->colCount; i++) {
-        switch (schema->colDefs[i].type) {
+    for (int i = 0; i < schema->colDA->count; i++) {
+        switch (schema->colDA->cols[i]->type) {
             case TYPE_BOOL:
                 rowValuesSize += sizeof(bool);
                 break;
@@ -170,44 +180,29 @@ size_t calcRowValuesSize(TableSchema* schema) {
     return rowValuesSize;
 }
 
-ColDef* generateColumnDefinitions(Command* command) {
-    C_Cmd* create = command->as.create; //shorthand
+ColDA* deepCopyCols(Command* command) {
+    ColDA* cmdColDA = command->as.create->colDA; //shorthand
 
-    ColDef* colDefs = calloc(create->colDA->count, sizeof(ColDef));
-    for (int i = 0; i < create->colDA->count; i++) {
-        C_Col col = create->colDA->cols[i];
+    ColDA* schemaColDA = init_ColDA(cmdColDA->count);
 
-        // update to dynamic message $MAX characters
-        if (strlen(col.colName) > MAX_COL_NAME) {
+    for (int i = 0; i < cmdColDA->count; i++) {
+        Col* cmdCol = cmdColDA->cols[i];
+        Col* schemaCol = calloc(1, sizeof(Col));
+
+        if (strlen(cmdCol->name) > MAX_COL_NAME) {
             command->errMsg = strdup("column name is too long");
             command->type = CMD_ERROR;
             return NULL;
         }
 
-        ColDef colDef;
-
-        // strncpy not strdup to copy from char* to char[32]
-        strncpy(colDef.name, col.colName, sizeof(colDef.name));
-        colDef.name[MAX_COL_NAME + 1] = '\0';
-
-        colDef.type = col.colType;
-
-        // deal with column attributes
-        // for (int j = 0; j < col.colAttrDA->count; j++) {}
-
-        colDefs[i] = colDef;
+        schemaCol->name = strdup(cmdCol->name);
+        schemaCol->type = cmdCol->type;
+        for (int j = 0; j < 8; j++) {
+            schemaCol->attr[j] = cmdCol->attr[j];
+        }
+        push_ColDA(schemaColDA, schemaCol);
     }
-    return colDefs;
-}
-
-Table* initTable(Command* command) {
-    C_Cmd* create = command->as.create; //shorthand
-
-    Table* table = calloc(1, sizeof(Table));
-    table->name = strdup(command->tableName);
-    table->schema.colCount = create->colDA->count;
-    table->schema.colDefs = calloc(create->colDA->count, sizeof(ColDef));
-    return table;
+    return schemaColDA;
 }
 
 bool validateCreate(TableDA* tableDA, Command* command) {
@@ -234,12 +229,12 @@ Table* createTable(TableDA* tableDA, Command* command) {
 
     if (!validateCreate(tableDA, command)) return NULL;
 
-    Table* table = initTable(command);
+    Table* table = init_Table(command->tableName);
 
-    table->schema.colDefs = generateColumnDefinitions(command);
-    if (!table->schema.colDefs) return NULL;
+    table->schema.colDA = deepCopyCols(command);
+    if (!table->schema.colDA) return NULL;
 
-    table->pageDA = initPage_DA(1);
+    table->pageDA = init_PageDA(1);
 
     size_t rowSize = calcRowValuesSize(&table->schema) + calcRowMetadataSize();
 
@@ -253,16 +248,21 @@ Table* createTable(TableDA* tableDA, Command* command) {
     INSERT INTO
 */
 
-void insertRowsIntoPages(Table* table, Command* command, Row* rows) {
-    I_Rows_DA* i_Rows_DA = command->as.insert->rowsDA; // shorthand
+void insertRowsIntoPages(Table* table, Command* command, RowDA* rowDA) {
+    RowDA* cmdRowDA = command->as.insert->rowsDA; // shorthand
 
     // rows -> table->page[DATA]
-    for (int i = 0; i < i_Rows_DA->count; i++) {
+    for (int i = 0; i < cmdRowDA->count; i++) {
+
+        /* 
+            Rather than duplicating the rows -> correct types, in typedRowsFromInsertCmd,
+            could convert the values to the correct type here..
+        */
 
         // load page from disk into memory or create a blank page 
         Page* currentPage = lazyLoadPage(table, table->rowCount);
 
-        serializeRowToPage(table, currentPage, &rows[i]);
+        serializeRowToPage(table, currentPage, rowDA->rows[i]);
         table->rowCount++;
     }
 
@@ -271,21 +271,24 @@ void insertRowsIntoPages(Table* table, Command* command, Row* rows) {
     }
 }
 
-Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
-    I_Rows_DA* i_Rows_DA = command->as.insert->rowsDA; // shorthand
+/*
+    Convert the string values from INSERT command into their correct types
+*/
+RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
+    ColDA* schemaColDA = table->schema.colDA;
+    RowDA* cmdRowDA = command->as.insert->rowsDA; // shorthand
 
-    // create array of N row structs
-    Row* rows = calloc(i_Rows_DA->count, sizeof(Row));
-    
+    RowDA* validatedRowDA = init_RowDA(cmdRowDA->count);
+
     // iterate through insert rows
-    for (int i = 0; i < i_Rows_DA->count; i++) {
+    for (int i = 0; i < cmdRowDA->count; i++) {
 
-        Value* values = calloc(table->schema.colCount, sizeof(Value));
-
-        rows[i].isDeleted = false;
+        Row* row = calloc(1, sizeof(Row));
+        row->isDeleted = false;
+        row->valueDA = init_ValueDA(schemaColDA->count);
 
         // iterate through schema cols
-        for (int j = 0; j < table->schema.colCount; j++) {
+        for (int j = 0; j < schemaColDA->count; j++) {
 
             int mappedIndex = colMap[j];
 
@@ -296,16 +299,18 @@ Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
                 return NULL;
             }
 
-            char* rawValue = i_Rows_DA->rows[i].valuesDA->values[mappedIndex];
+            char* rawValue = cmdRowDA->rows[i]->valueDA->values[mappedIndex]->as.strV;
 
             if (!rawValue) {
                 command->errMsg = strdup("no value for a particular column");
                 command->type = CMD_ERROR;
                 return NULL;
             }
+
+            Value* value = calloc(1, sizeof(Value));
             
             // coerce value from string into correct type
-            switch (table->schema.colDefs[j].type) {
+            switch (schemaColDA->cols[j]->type) {
                 case TYPE_INT:
                     char* endptr;
                     int val = (int) strtol(rawValue, &endptr, 10);
@@ -313,15 +318,15 @@ Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
                         command->errMsg = strdup("int column has non-int value");
                         command->type = CMD_ERROR;
                     } else {
-                        values[j].as.intV = val;
+                        value->as.intV = val;
                     }
                     break;
 
                 case TYPE_BOOL:
                     if (strcmp(rawValue, "true") == 0) {
-                        values[j].as.boolV = true;
+                        value->as.boolV = true;
                     } else if (strcmp(rawValue, "false") == 0) {
-                        values[j].as.boolV = false;
+                        value->as.boolV = false;
                     } else {
                         command->errMsg = strdup("bool column has non-bool value");
                         command->type = CMD_ERROR;
@@ -334,9 +339,9 @@ Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
                         command->type = CMD_ERROR;
                     } else {
                         // strdup will choose the 'correct' length - not the length of VARCHAR, leading to garbage values in Page
-                        // values[j].as.strV = strdup(rawValue);
-                        values[j].as.strV = calloc(1, VARCHAR);
-                        strncpy(values[j].as.strV, rawValue, VARCHAR - 1);
+                        value->as.strV = strdup(rawValue);
+                        // values[j].as.strV = calloc(1, VARCHAR);
+                        // strncpy(values[j].as.strV, rawValue, VARCHAR - 1);
                     }
                     break;
                 
@@ -350,11 +355,12 @@ Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
                 // free things as required...
                 return NULL;
             }
+            push_ValueDA(row->valueDA, value);
         }
     
-        rows[i].values = values;
+        push_RowDA(validatedRowDA, row);
     }
-    return rows;
+    return validatedRowDA;
 }
 
 // schemaToCmdMap
@@ -362,17 +368,19 @@ Row* rowStructsFromInsertCmd(Table* table, Command* command, int* colMap) {
 // cmd: [ "asAdmin" ]
 // expected output: [ -1, -1, 0 ]
 int* createSchemaToCmdMap(Table* table, Command* command) {
-    I_Col_DA* i_Col_DA = command->as.insert->colDA; // shorthand
+    ColDA* cmdColDA = command->as.insert->colDA; // shorthand
 
     // initialize to -1 for testing whether a value exists or not
-    int* colMap = calloc(table->schema.colCount, sizeof(int));
-    for (int i = 0; i < table->schema.colCount; i++) {
+    ColDA* schemaColDA = table->schema.colDA;
+    
+    int* colMap = calloc(schemaColDA->count, sizeof(int));
+    for (int i = 0; i < schemaColDA->count; i++) {
         colMap[i] = -1;
     }
 
-    for (int i = 0; i < table->schema.colCount; i++) {
-        for (int j = 0; j < i_Col_DA->count; j++) {
-            if (!strcmp(table->schema.colDefs[i].name, i_Col_DA->cols[j]) == 0) continue;
+    for (int i = 0; i < schemaColDA->count; i++) {
+        for (int j = 0; j < cmdColDA->count; j++) {
+            if (!strcmp(schemaColDA->cols[i]->name, cmdColDA->cols[j]->name) == 0) continue;
             colMap[i] = j;
         }
     }
@@ -388,14 +396,15 @@ bool validateInsert(Table* table, Command* command) {
         return false;
     }
 
-    I_Col_DA* i_Col_DA = command->as.insert->colDA; // shorthand
+    ColDA* cmdColDA = command->as.insert->colDA; // shorthand
+    ColDA* schemaColDA = table->schema.colDA;
 
     // validate all columns in command present in table schema
-    for (int i = 0; i < i_Col_DA->count; i++) {
+    for (int i = 0; i < cmdColDA->count; i++) {
         bool found = false;
 
-        for (int j = 0; j < table->schema.colCount; j++) {
-            if (strcmp(i_Col_DA->cols[i], table->schema.colDefs[j].name) == 0) found = true;
+        for (int j = 0; j < schemaColDA->count; j++) {
+            if (strcmp(cmdColDA->cols[i]->name, schemaColDA->cols[j]->name) == 0) found = true;
         }
 
         if (!found) {
@@ -406,11 +415,11 @@ bool validateInsert(Table* table, Command* command) {
     }
 
     // validate no duplicate column names
-    for (int i = 0; i < i_Col_DA->count; i++) {
+    for (int i = 0; i < cmdColDA->count; i++) {
         bool found = false;
 
-        for (int j = i + 1; j < i_Col_DA->count; j++) {
-            if (strcmp(i_Col_DA->cols[i], i_Col_DA->cols[j]) == 0) found = true;
+        for (int j = i + 1; j < cmdColDA->count; j++) {
+            if (strcmp(cmdColDA->cols[i]->name, cmdColDA->cols[j]->name) == 0) found = true;
         }
 
         if (found) {
@@ -432,10 +441,10 @@ bool insertRecord(TableDA* tableDA, Command* command) {
 
     int* colMap = createSchemaToCmdMap(table, command);
 
-    Row* rows = rowStructsFromInsertCmd(table, command, colMap);
-    if (!rows) return false;
+    RowDA* validatedRowDA = typedRowsFromInsertCmd(table, command, colMap);
+    if (!validatedRowDA) return false;
 
-    insertRowsIntoPages(table, command, rows);
+    insertRowsIntoPages(table, command, validatedRowDA);
 
     return true;
 }
@@ -452,10 +461,14 @@ bool validateSelect(Table* table, Command* command) {
     return true;
 }
 
-S_Col_DA* getSelColsFromSchema(Table* table) {
-    S_Col_DA* colDA = initS_Col_DA(4);
-    for (int i = 0; i < table->schema.colCount; i++) {
-        pushS_Col_DA(colDA, table->schema.colDefs[i].name);
+// for when select * is used
+ColDA* copyColDAFromSchema(Table* table) {
+    ColDA* schemaColDA = table->schema.colDA;
+    ColDA* colDA = init_ColDA(schemaColDA->count);
+    for (int i = 0; i < schemaColDA->count; i++) {
+        Col* col = calloc(1, sizeof(Col));
+        col->name = strdup(schemaColDA->cols[i]->name);
+        push_ColDA(colDA, col);
     }
     return colDA;
 }
@@ -465,17 +478,18 @@ S_Col_DA* getSelColsFromSchema(Table* table) {
 // schema: [ "id", "username", "isAdmin" ]
 // expected output: [ 1 ]
 int* createCmdToSchemaMap(Table* table, Command* command) {
-    S_Col_DA* s_Col_DA = command->as.select->colDA; // shorthand
+    ColDA* cmdColDA = command->as.select->colDA; // shorthand
+    ColDA* schemaColDA = table->schema.colDA;
 
     // initialize to -1 for testing whether a value exists or not
-    int* colMap = calloc(s_Col_DA->count, sizeof(int));
-    for (int i = 0; i < s_Col_DA->count; i++) {
+    int* colMap = calloc(cmdColDA->count, sizeof(int));
+    for (int i = 0; i < cmdColDA->count; i++) {
         colMap[i] = -1;
     }
 
-    for (int i = 0; i < s_Col_DA->count; i++) {
-        for (int j = 0; j < table->schema.colCount; j++) {
-            if (!strcmp(s_Col_DA->cols[i], table->schema.colDefs[j].name) == 0) continue;
+    for (int i = 0; i < cmdColDA->count; i++) {
+        for (int j = 0; j < schemaColDA->count; j++) {
+            if (!strcmp(cmdColDA->cols[i]->name, schemaColDA->cols[j]->name) == 0) continue;
             colMap[i] = j;
         }
     }
@@ -483,9 +497,11 @@ int* createCmdToSchemaMap(Table* table, Command* command) {
 }
 
 int findWhereCol(Table* table, Command* command) {
-    for (int i = 0; i < table->schema.colCount; i++) {
+    ColDA* cmdColDA = command->as.select->colDA; // shorthand
+    ColDA* schemaColDA = command->as.select->colDA;
+    for (int i = 0; i < schemaColDA->count; i++) {
 
-        if (!strcmp(table->schema.colDefs[i].name, command->as.select->w_clause->colName) == 0) continue;
+        if (!strcmp(schemaColDA->cols[i]->name, command->as.select->w_clause->colName) == 0) continue;
         return i;
     }
     return -1;
@@ -553,23 +569,33 @@ Value* convertStringToValue(Command* command, ColType type, char* rawValue) {
 }
 
 Row* filterBasedOnColumns(Table* table, Command* command, Row* row, int* colMap) {
+    ColDA* cmdColDA = command->as.select->colDA;
+    ColDA* schemaColDA = table->schema.colDA;
+
     Row* filteredRow = calloc(1, sizeof(Row));
     filteredRow->isDeleted = row->isDeleted;
-    filteredRow->values = calloc(command->as.select->colDA->count, sizeof(Value));
+    filteredRow->valueDA = init_ValueDA(cmdColDA->count);
 
-    for (int i = 0; i < command->as.select->colDA->count; i++) {
+    // cols in cmd <= cols in schema, leading to the filter of columns (if requested)
+    for (int i = 0; i < cmdColDA->count; i++) {
 
-        switch (table->schema.colDefs[colMap[i]].type) {
+        Value* value = calloc(1, sizeof(Value));
+
+        int mappedIndex = colMap[i];
+        Value* rowValue = row->valueDA->values[mappedIndex];
+
+        switch (schemaColDA->cols[mappedIndex]->type) {
             case TYPE_INT:
-                filteredRow->values[i].as.intV = row->values[colMap[i]].as.intV;
+                value->as.intV = rowValue->as.intV;
                 break;
             case TYPE_BOOL:
-                filteredRow->values[i].as.boolV = row->values[colMap[i]].as.boolV;
+                value->as.boolV = rowValue->as.boolV;
                 break;
             case TYPE_VARCHAR:
-                filteredRow->values[i].as.strV = strdup(row->values[colMap[i]].as.strV);
+                value->as.strV = strdup(rowValue->as.strV);
                 break;
         }
+        push_ValueDA(filteredRow->valueDA, value);
     }
     return filteredRow;
 }
@@ -588,7 +614,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
 
     W_Clause* w_clause = command->as.select->w_clause; // shorthand
 
-    RowDA* rowsDA = initRow_DA(4);
+    RowDA* rowsDA = init_RowDA(4);
 
     bool hasWhere = (w_clause != NULL);
     int whereIndex = -1;
@@ -598,7 +624,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
 
     if (hasWhere) {
         whereIndex = findWhereCol(table, command);
-        whereType = table->schema.colDefs[whereIndex].type;
+        whereType = table->schema.colDA->cols[whereIndex]->type;
         whereOperator = w_clause->operator;
         whereValue = convertStringToValue(command, whereType, w_clause->value);
     }
@@ -607,7 +633,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
         Row* row = deserializeRowFromPage(table, i);
 
         if (hasWhere) {
-            if (!keepBasedOnWhereClause(command, whereType, &row->values[whereIndex], whereValue, whereOperator)) {
+            if (!keepBasedOnWhereClause(command, whereType, row->valueDA->values[whereIndex], whereValue, whereOperator)) {
                 // freeRow
                 continue;
             };
@@ -617,7 +643,7 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
 
         // freeRow
 
-        pushRow_DA(rowsDA, filteredRow);
+        push_RowDA(rowsDA, filteredRow);
     }
     return rowsDA;
 }
@@ -633,7 +659,7 @@ RowDA* selectRecords(TableDA* tableDA, Command* command) {
 
     // populate colDA with all cols * was used
     if (command->as.select->isSelAll) {
-        command->as.select->colDA = getSelColsFromSchema(table);
+        command->as.select->colDA = copyColDAFromSchema(table);
     }
 
     if (!validateSelect(table, command)) return false;
@@ -673,13 +699,13 @@ TableDA* dropTable(TableDA* tableDA, Command* command) {
 
     if (command->type == CMD_ERROR) return tableDA;
 
-    TableDA* newTableDA = initTable_DA(4);
+    TableDA* newTableDA = init_TableDA(4);
 
     for (int i = 0; i < tableDA->count; i++) {
         if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
             continue;
         }
-        pushTable_DA(newTableDA, tableDA->tables[i]);
+        push_TableDA(newTableDA, tableDA->tables[i]);
     }
 
     // need to delete table metadata from file

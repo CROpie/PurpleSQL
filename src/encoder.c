@@ -56,21 +56,34 @@ Table* loadTableMetadata(char* tableName) {
 
     FILE* fp = startRead(tableName, "meta");
 
-    Table* table = calloc(sizeof(Table), 1);
-    table->name = calloc(sizeof(strlen(tableName)), 1);
+    Table* table = calloc(1, sizeof(Table));
+    table->name = strdup(tableName);
+    table->pageDA = calloc(1, sizeof(PageDA));
+    table->schema.colDA = calloc(1, sizeof(ColDA));
+
+    ColDA* schemaColDA = table->schema.colDA;
+
     strcpy(table->name, tableName);
 
     fread(&table->rowCount, sizeof(int), 1, fp);
-    table->pageDA = calloc(1, sizeof(PageDA));
+
     fread(&table->pageDA->count, sizeof(int), 1, fp);
     fread(&table->pageDA->capacity, sizeof(int), 1, fp);
     table->pageDA->pages = calloc(table->pageDA->capacity, sizeof(Page*));
-    fread(&table->schema.colCount, sizeof(int), 1, fp);
+
     fread(&table->schema.rowSize, sizeof(int), 1, fp);
     fread(&table->schema.rowsPerPage, sizeof(int), 1, fp);
-    table->schema.colDefs = calloc(table->schema.colCount, sizeof(ColDef));
-    for (int i = 0; i < table->schema.colCount; i++) {
-        fread(&table->schema.colDefs[i], sizeof(ColDef), 1, fp);
+    fread(&schemaColDA->count, sizeof(int), 1, fp);
+    schemaColDA->cols = calloc(schemaColDA->count, sizeof(Col*));
+
+    int colCount = schemaColDA->count;
+    for (int i = 0; i < colCount; i++) {
+        Col* col = calloc(1, sizeof(Col));
+        col->name = calloc(MAX_COL_NAME, 1);
+        fread(col->name, 1, MAX_COL_NAME, fp);
+        fread(&col->type, sizeof(ColType), 1, fp);
+        fread(&col->attr, sizeof(bool), 8, fp);
+        push_ColDA(schemaColDA, col);
     }
 
     fclose(fp);
@@ -80,14 +93,23 @@ Table* loadTableMetadata(char* tableName) {
 void saveTableMetadata(Table* table) {
     FILE* fp = startWrite(table->name, "meta");
 
+    ColDA* schemaColDA = table->schema.colDA;
+
     fwrite(&table->rowCount, sizeof(int), 1, fp);
+
     fwrite(&table->pageDA->count, sizeof(int), 1, fp);
     fwrite(&table->pageDA->capacity, sizeof(int), 1, fp);
-    fwrite(&table->schema.colCount, sizeof(int), 1, fp);
+
     fwrite(&table->schema.rowSize, sizeof(int), 1, fp);
     fwrite(&table->schema.rowsPerPage, sizeof(int), 1, fp);
-    for (int i = 0; i < table->schema.colCount; i++) {
-        fwrite(&table->schema.colDefs[i], sizeof(ColDef), 1, fp);
+
+    fwrite(&schemaColDA->count, sizeof(int), 1, fp);
+
+    for (int i = 0; i < schemaColDA->count; i++) {
+        Col* col = schemaColDA->cols[i];
+        fwrite(col->name, 1, MAX_COL_NAME, fp);
+        fwrite(&col->type, sizeof(ColType), 1, fp);
+        fwrite(&col->attr, sizeof(bool), 8, fp);
     }
     fclose(fp);
 }
@@ -164,13 +186,13 @@ TableDA* loadDatabase(char* dbName) {
         capacity = 4;
     }
 
-    TableDA* tableDA = initTable_DA(capacity);
+    TableDA* tableDA = init_TableDA(capacity);
 
     for (int i = 0; i < count; i++) {
         char tableName[MAX_TABLE_NAME];
         fread(&tableName, sizeof(char), MAX_TABLE_NAME, fp);
         Table* table = loadTableMetadata(tableName);
-        pushTable_DA(tableDA, table);
+        push_TableDA(tableDA, table);
     }
 
     fclose(fp);

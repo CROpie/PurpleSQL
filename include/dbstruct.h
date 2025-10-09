@@ -39,7 +39,16 @@ typedef enum {
     TYPE_BOOL
 } ColType;
 
-/* PAGE STRUCT */
+typedef enum {
+    CMD_UNDEFINED,
+    CMD_ERROR,
+    CMD_CREATE,
+    CMD_INSERT,
+    CMD_SELECT,
+    CMD_DROP
+} CmdType;
+
+/* PAGE */
 
 // unsigned 8-bit integer (== 1 byte)
 typedef struct {
@@ -52,17 +61,22 @@ typedef struct {
     int capacity;
 } PageDA;
 
-/* TABLE STRUCT */
+/* TABLE / SCHEMA */
 
 typedef struct {
-    char name[MAX_COL_NAME + 1];
+    char* name;
     ColType type;
     bool attr[8];
-} ColDef;
+} Col;
 
 typedef struct {
-    ColDef* colDefs;
-    int colCount;
+    Col** cols;
+    int count;
+    int capacity;
+} ColDA;
+
+typedef struct {
+    ColDA* colDA;
     size_t rowSize;
     int rowsPerPage;
 } TableSchema;
@@ -80,12 +94,15 @@ typedef struct {
     int capacity;
 } TableDA;
 
+/* DATABASE */
+
 typedef struct {
     char* name;
     TableDA* tableDA;
 } Database;
 
-/* ROW STRUCT */
+/* COMMAND */
+/* ROWS AND COLS */
 
 typedef struct {
     union {
@@ -95,10 +112,15 @@ typedef struct {
     } as;
 } Value;
 
-// don't need valueCount - it is determined by the schema
+typedef struct {
+    Value** values;
+    int count;
+    int capacity;
+} ValueDA;
+
 typedef struct {
     bool isDeleted;
-    Value* values;
+    ValueDA* valueDA;
 } Row;
 
 typedef struct {
@@ -107,87 +129,33 @@ typedef struct {
     int capacity;
 } RowDA;
 
-/* INSERT COMMAND */
-typedef struct {
-    char** values;
-    int count;
-    int capacity;
-} I_Values_DA;
+// typedef struct {
+//     char** cols;
+//     int count;
+//     int capacity;
+// } ColDA;
 
-typedef struct {
-    I_Values_DA* valuesDA;
-} I_Row;
-
-typedef struct {
-    I_Row* rows;
-    int count;
-    int capacity;
-} I_Rows_DA;
-
-typedef struct {
-    char** cols;
-    int count;
-    int capacity;
-} I_Col_DA;
-
-typedef struct {
-    I_Col_DA* colDA;
-    I_Rows_DA* rowsDA;
-} I_Cmd;
-
-/* CREATE COMMAND */
-typedef struct {
-    ColAttr* colAttrs;
-    int count;
-    int capacity;
-} C_ColAttr_DA;
-
-typedef struct {
-    char* colName;
-    ColType colType;
-    C_ColAttr_DA* colAttrDA;
-} C_Col;
-
-typedef struct {
-    C_Col* cols;
-    int count;
-    int capacity;
-} C_Col_DA;
-
-typedef struct {
-    C_Col_DA* colDA;
-} C_Cmd;
-
-/* WHERE CLAUSE */
+/* KEYWORDS */
 typedef struct {
     char* colName;
     Operator operator;
     char* value;
 } W_Clause;
 
-/* SELECT COMMAND */
 typedef struct {
-    char** cols;
-    int count;
-    int capacity;
-} S_Col_DA;
+    ColDA* colDA;
+} C_Cmd;
+
+typedef struct {
+    ColDA* colDA;
+    RowDA* rowsDA;
+} I_Cmd;
 
 typedef struct {
     bool isSelAll;
-    S_Col_DA* colDA;
+    ColDA* colDA;
     W_Clause* w_clause;
 } S_Cmd;
-
-/* COMMAND */
-
-typedef enum {
-    CMD_UNDEFINED,
-    CMD_ERROR,
-    CMD_CREATE,
-    CMD_INSERT,
-    CMD_SELECT,
-    CMD_DROP
-} CmdType;
 
 typedef struct {
     CmdType type;
@@ -209,60 +177,57 @@ ColAttr getColAttr(char* str);
 Operator getOperator(char* str);
 
 /* DATABASE ARRAY FUNCTIONS*/
-/* Row */
-RowDA* initRow_DA(int capacity);
-void pushRow_DA(RowDA* da, Row* row);
 
-/* Page */
-PageDA* initPage_DA(int capacity);
-void pushPage_DA(PageDA* da, Page* page);
+/* INIT */
+TableDA* init_TableDA(int capacity);
+ColDA* init_ColDA(int capacity);
+RowDA* init_RowDA(int capacity);
+ValueDA* init_ValueDA(int capacity);
+PageDA* init_PageDA(int capacity);
 
-/* Table */
-TableDA* initTable_DA(int capacity);
-void pushTable_DA(TableDA* da, Table* table);
-Table* makeTable(char* tableName);
-Table* findTable(TableDA* tableDA, char* tableName);
+Command* init_Command(CmdType type);
+Table* init_Table(char* tableName);
 
-/* CREATE COMMAND ARRAY FUNCTIONS */
-/* C_Col */
-C_Col_DA* initC_Col_DA(int capacity);
-void pushC_Col_DA(C_Col_DA* da, C_Col col);
+/* Not sure if these are worthwhile...*/
+// CreateCmd* init_CreateCmd();
+// InsertCmd* init_InsertCmd();
+// SelectCmd* init_SelectCmd();
 
-/* C_ColAttr */
-C_ColAttr_DA* initC_ColAttr_DA(int capacity);
-void pushC_ColAttr_DA(C_ColAttr_DA* da, ColAttr colAttr);
+// Col* init_Col();
+// Row* init_Row();
+// Value* init_Value();
+// Page* init_Page();
 
-/* INSERT COMMAND ARRAY FUNCTIONS */
-/* I_Col */
-I_Col_DA* initI_Col_DA(int capacity);
-void pushI_Col_DA(I_Col_DA* da, char* col);
+/* PUSH */
+void push_TableDA(TableDA* da, Table* table);
+void push_ColDA(ColDA* da, Col* col);
+void push_RowDA(RowDA* da, Row* row);
+void push_ValueDA(ValueDA* da, Value* value);
+void push_PageDA(PageDA* da, Page* page);
 
-/* I_Rows */
-I_Rows_DA* initI_Rows_DA(int capacity);
-void pushI_Rows_DA(I_Rows_DA* da, I_Row row);
-
-/* I_Values */
-I_Values_DA* initI_Values_DA(int capacity);
-void pushI_Values_DA(I_Values_DA* da, char* value);
-
-/* SELECT COMMAND ARRAY FUNCTIONS */
-/* S_Col */
-S_Col_DA* initS_Col_DA(int capacity);
-void pushS_Col_DA(S_Col_DA* da, char* col);
-
-/* Freeing Chain */
-
-void freeI_Values_DA(I_Values_DA* da);
-void freeI_Row(I_Row* row);
-void freeI_Rows_DA(I_Rows_DA* da);
-void freeI_Col_DA(I_Col_DA* da);
-void freeI_Cmd(I_Cmd* insert);
-
-void freeC_ColAttr_DA(C_ColAttr_DA* da);
-void freeC_Col(C_Col* col);
-void freeC_Col_DA(C_Col_DA* da);
-void freeC_Cmd(C_Cmd* create);
+/* FREE */
+// void free_TableDA(TableDA* da);
+// void free_ColDA(ColDA* da);
+// void free_RowDA(RowDA* da);
+// void free_ValueDA(ValueDA* da);
+// void free_PageDA(PageDA* da);
 
 void freeCommand(Command* cmd);
+
+/* MAKE: HELPERS FOR UNIT TESTS */
+Table* make_Table(char* tableName);
+Row* make_Row(bool isDeleted, ValueDA* valueDA);
+Col* make_Col(char* name, ColType type);
+
+Value* make_Value(char* strV);
+Value* make_IntValue(int intV);
+Value* make_BoolValue(bool boolV);
+
+Command* makeCreateCommand(char* tableName);
+Command* makeInsertCommand(char* tableName);
+Command* makeSelectCommand(char* tableName);
+
+/* MISC */
+Table* findTable(TableDA* tableDA, char* tableName);
 
 #endif

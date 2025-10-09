@@ -22,12 +22,15 @@ void test_cmd_parse_one_column(void) {
 
     insertIntoAlgo(arr, cmd);
 
+    ColDA* colDA = cmd->as.insert->colDA;
+    ValueDA* valueDA = cmd->as.insert->rowsDA->rows[0]->valueDA;
+
     TEST_ASSERT_EQUAL_INT(CMD_INSERT, cmd->type);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.insert->colDA->cols[0]);
-    TEST_ASSERT_EQUAL_STRING("message", cmd->as.insert->colDA->cols[1]);
-    TEST_ASSERT_EQUAL_STRING("1", cmd->as.insert->rowsDA->rows[0].valuesDA->values[0]);
-    TEST_ASSERT_EQUAL_STRING("hello", cmd->as.insert->rowsDA->rows[0].valuesDA->values[1]);
+    TEST_ASSERT_EQUAL_STRING("id", colDA->cols[0]->name);
+    TEST_ASSERT_EQUAL_STRING("message", colDA->cols[1]->name);
+    TEST_ASSERT_EQUAL_STRING("1", valueDA->values[0]->as.strV);
+    TEST_ASSERT_EQUAL_STRING("hello", valueDA->values[1]->as.strV);
     
     freeTokenArray(arr);
     freeCommand(cmd);
@@ -45,15 +48,19 @@ void test_cmd_parse_two_columns(void) {
 
     insertIntoAlgo(arr, cmd);
 
+    ColDA* colDA = cmd->as.insert->colDA;
+    ValueDA* valueDA0 = cmd->as.insert->rowsDA->rows[0]->valueDA;
+    ValueDA* valueDA1 = cmd->as.insert->rowsDA->rows[1]->valueDA;
+
     TEST_ASSERT_EQUAL_INT(CMD_INSERT, cmd->type);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.insert->colDA->cols[0]);
-    TEST_ASSERT_EQUAL_STRING("message", cmd->as.insert->colDA->cols[1]);
-    TEST_ASSERT_EQUAL_STRING("1", cmd->as.insert->rowsDA->rows[0].valuesDA->values[0]);
-    TEST_ASSERT_EQUAL_STRING("hello", cmd->as.insert->rowsDA->rows[0].valuesDA->values[1]);
+    TEST_ASSERT_EQUAL_STRING("id", colDA->cols[0]->name);
+    TEST_ASSERT_EQUAL_STRING("message", colDA->cols[1]->name);
 
-    TEST_ASSERT_EQUAL_STRING("2", cmd->as.insert->rowsDA->rows[1].valuesDA->values[0]);
-    TEST_ASSERT_EQUAL_STRING("goodbye", cmd->as.insert->rowsDA->rows[1].valuesDA->values[1]);
+    TEST_ASSERT_EQUAL_STRING("1", valueDA0->values[0]->as.strV);
+    TEST_ASSERT_EQUAL_STRING("hello", valueDA0->values[1]->as.strV);
+    TEST_ASSERT_EQUAL_STRING("2", valueDA1->values[0]->as.strV);
+    TEST_ASSERT_EQUAL_STRING("goodbye", valueDA1->values[1]->as.strV);
     
     freeTokenArray(arr);
     freeCommand(cmd);
@@ -165,5 +172,4 @@ int main(void) {
     RUN_TEST(test_cmd_parse_missing_tablename);
 
     RUN_TEST(test_cmd_parse_missing_col_parens);
-
 }

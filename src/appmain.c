@@ -83,7 +83,7 @@ void* handle_client(void* arg) {
           response = "{\"data\":\"Failed to create table\"}";
           printf("Failed to create table:\n, %s", command->errMsg);
         } else {
-          pushTable_DA(tableDA, newTable);
+          push_TableDA(tableDA, newTable);
           response = "{\"data\":\"Table creation successful\"}";
           printf("Table creation successful.\n");
           saveTableMetadata(newTable);
