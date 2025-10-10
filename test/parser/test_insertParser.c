@@ -33,7 +33,7 @@ void test_cmd_parse_one_column(void) {
     TEST_ASSERT_EQUAL_STRING("hello", valueDA->values[1]->as.strV);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_two_columns(void) {
@@ -63,7 +63,7 @@ void test_cmd_parse_two_columns(void) {
     TEST_ASSERT_EQUAL_STRING("goodbye", valueDA1->values[1]->as.strV);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_missing_rows(void) {
@@ -82,7 +82,7 @@ void test_cmd_parse_missing_rows(void) {
     TEST_ASSERT_EQUAL_STRING("No rows entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_missing_values_keyword(void) {
@@ -101,7 +101,7 @@ void test_cmd_parse_missing_values_keyword(void) {
     TEST_ASSERT_EQUAL_STRING("Syntax error", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_missing_cols(void) {
@@ -120,7 +120,7 @@ void test_cmd_parse_missing_cols(void) {
     TEST_ASSERT_EQUAL_STRING("No column names entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_missing_tablename(void) {
@@ -139,7 +139,7 @@ void test_cmd_parse_missing_tablename(void) {
     TEST_ASSERT_EQUAL_STRING("No table name entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_missing_col_parens(void) {
@@ -158,7 +158,7 @@ void test_cmd_parse_missing_col_parens(void) {
     TEST_ASSERT_EQUAL_STRING("Syntax error", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 int main(void) {

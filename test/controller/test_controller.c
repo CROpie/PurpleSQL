@@ -35,6 +35,10 @@ void test_create_table(void) {
 
     TEST_ASSERT_EQUAL_INT(0, table->rowCount);
     TEST_ASSERT_EQUAL_INT(3, table->schema.colDA->count);
+
+    free(input);
+    free(response);
+    free(tableDA);
 }
 
 void test_insert_table(void) {
@@ -50,10 +54,14 @@ void test_insert_table(void) {
     Table* table = findTable(tableDA, "ctrlTable");
 
     TEST_ASSERT_EQUAL_INT(2, table->rowCount);
+
+    free(input);
+    free(response);
+    free(tableDA);
 }
 
 void test_select_table(void) {
-    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+    TableDA* tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "SELECT * FROM ctrlTable;";
     char* input = strdup(insertSQL);
@@ -61,6 +69,10 @@ void test_select_table(void) {
     char* response = run(tableDA, input, DB_NAME);
 
     printf("response: %s\n", response);
+
+    free(input);
+    free(response);
+    free(tableDA);
 }
 
 

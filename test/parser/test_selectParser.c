@@ -28,7 +28,7 @@ void test_cmd_parse_select_all(void) {
     TEST_ASSERT_NULL(cmd->as.select->w_clause);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_select_specific(void) {
@@ -51,7 +51,7 @@ void test_cmd_parse_select_specific(void) {
     TEST_ASSERT_NULL(cmd->as.select->w_clause);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_select_all_where_eq(void) {
@@ -76,7 +76,7 @@ void test_cmd_parse_select_all_where_eq(void) {
     TEST_ASSERT_EQUAL_STRING("47", cmd->as.select->w_clause->value);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_select_specific_where_eq(void) {
@@ -102,7 +102,7 @@ void test_cmd_parse_select_specific_where_eq(void) {
     TEST_ASSERT_EQUAL_STRING("47", cmd->as.select->w_clause->value);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 int main(void) {

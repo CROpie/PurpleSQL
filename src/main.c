@@ -109,7 +109,7 @@ int main() {
   close(server_fd);
   
 
-  // freeTable(table);
+  free_TableDA(tableDA);
 
   return 0;
 }

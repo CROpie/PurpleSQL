@@ -110,6 +110,7 @@ typedef struct {
         int intV;
         char* strV;
     } as;
+    ColType type;
 } Value;
 
 typedef struct {
@@ -212,16 +213,21 @@ void push_ValueDA(ValueDA* da, Value* value);
 void push_PageDA(PageDA* da, Page* page);
 
 /* FREE */
-// void free_TableDA(TableDA* da);
-// void free_ColDA(ColDA* da);
-// void free_RowDA(RowDA* da);
-// void free_ValueDA(ValueDA* da);
-// void free_PageDA(PageDA* da);
-
-void freeCommand(Command* cmd);
+void free_ValueDA(ValueDA* da);
+void free_RowDA(RowDA* da);
+void free_ColDA(ColDA* da);
+void free_PageDA(PageDA* da);
+void free_Table(Table* table);
+void free_TableDA(TableDA* da);
+void free_W_Clause(W_Clause* w_clause);
+void free_S_Cmd(S_Cmd* s_cmd);
+void free_I_Cmd(I_Cmd* i_cmd);
+void free_C_Cmd(C_Cmd* c_cmd);
+void free_Command(Command* cmd);
+void free_SelectResponse(SelectResponse* selectResponse);
 
 /* MAKE: HELPERS FOR UNIT TESTS */
-Table* make_Table(char* tableName);
+Table* make_Table(char* tableName, int colCap, int pageCap);
 Row* make_Row(bool isDeleted, ValueDA* valueDA);
 Col* make_Col(char* name, ColType type);
 
@@ -229,8 +235,8 @@ Value* make_Value(char* strV);
 Value* make_IntValue(int intV);
 Value* make_BoolValue(bool boolV);
 
-Command* makeCreateCommand(char* tableName);
-Command* makeInsertCommand(char* tableName);
+Command* makeCreateCommand(char* tableName, int colCap);
+Command* makeInsertCommand(char* tableName, int colCap, int rowCap);
 Command* makeSelectCommand(char* tableName);
 
 /* MISC */

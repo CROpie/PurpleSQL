@@ -13,10 +13,10 @@ void test_create_table_one_column(void) {
 
     TableDA* tableDA = init_TableDA(4);
 
-    Command* cmd = makeCreateCommand("myTable");
+    Command* cmd = makeCreateCommand("myTable", 1);
 
     // cmd cols
-    cmd->as.create->colDA = init_ColDA(4);
+
     push_ColDA(cmd->as.create->colDA, make_Col("id", TYPE_INT));
 
     Table* table = createTable(tableDA, cmd);
@@ -32,17 +32,17 @@ void test_create_table_one_column(void) {
     TEST_ASSERT_EQUAL_INT(5, schema.rowSize);
     TEST_ASSERT_EQUAL_INT(819, schema.rowsPerPage);
 
-    // freeCommand(cmd);
+   free_TableDA(tableDA);
+   free_Command(cmd);
 }
 
 void test_create_table_three_columns(void) {
 
     TableDA* tableDA = init_TableDA(4);
 
-    Command* cmd = makeCreateCommand("myTable");
+    Command* cmd = makeCreateCommand("myTable", 3);
 
     // cmd cols
-    cmd->as.create->colDA = init_ColDA(3);
     push_ColDA(cmd->as.create->colDA, make_Col("id", TYPE_INT));
     push_ColDA(cmd->as.create->colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(cmd->as.create->colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -66,18 +66,18 @@ void test_create_table_three_columns(void) {
     TEST_ASSERT_EQUAL_INT(134, schema.rowSize);
     TEST_ASSERT_EQUAL_INT(30, schema.rowsPerPage);
     
-    // freeCommand(cmd);
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_create_table_duplicate_tablename(void) {
 
     TableDA* tableDA = init_TableDA(4);
-    push_TableDA(tableDA, make_Table("myTable"));
+    push_TableDA(tableDA, make_Table("myTable", 4, 1));
 
-    Command* cmd = makeCreateCommand("myTable");
+    Command* cmd = makeCreateCommand("myTable", 1);
 
     // cmd cols
-    cmd->as.create->colDA = init_ColDA(4);
     push_ColDA(cmd->as.create->colDA, make_Col("id", TYPE_INT));
 
     Table* table = createTable(tableDA, cmd);
@@ -86,17 +86,17 @@ void test_create_table_duplicate_tablename(void) {
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("table already exists", cmd->errMsg);
     
-    // freeCommand(cmd);
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_create_table_tablename_too_long(void) {
 
     TableDA* tableDA = init_TableDA(4);
 
-    Command* cmd = makeCreateCommand("myTableNameIsReallyLooooooooooooooooooooooooooooooooooooooooong");
+    Command* cmd = makeCreateCommand("myTableNameIsReallyLooooooooooooooooooooooooooooooooooooooooong", 1);
 
     // cmd cols
-    cmd->as.create->colDA = init_ColDA(4);
     push_ColDA(cmd->as.create->colDA, make_Col("id", TYPE_INT));
 
     Table* table = createTable(tableDA, cmd);
@@ -105,17 +105,17 @@ void test_create_table_tablename_too_long(void) {
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("table name is too long", cmd->errMsg);
     
-    // freeCommand(cmd);
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_create_table_columnname_too_long(void) {
 
     TableDA* tableDA = init_TableDA(4);
 
-    Command* cmd = makeCreateCommand("myTable");
+    Command* cmd = makeCreateCommand("myTable", 1);
 
     // cmd cols
-    cmd->as.create->colDA = init_ColDA(4);
     push_ColDA(cmd->as.create->colDA, make_Col("myColNameIsReallyLooooooooooooooooooong", TYPE_INT));
 
     Table* table = createTable(tableDA, cmd);
@@ -124,7 +124,8 @@ void test_create_table_columnname_too_long(void) {
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("column name is too long", cmd->errMsg);
     
-    // freeCommand(cmd);
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 /* DROP */

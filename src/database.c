@@ -180,10 +180,12 @@ size_t calcRowValuesSize(TableSchema* schema) {
     return rowValuesSize;
 }
 
-ColDA* deepCopyCols(Command* command) {
-    ColDA* cmdColDA = command->as.create->colDA; //shorthand
+void deepCopyCols(Table* table, Command* command) {
+    ColDA* cmdColDA = command->as.create->colDA; // shorthand
 
-    ColDA* schemaColDA = init_ColDA(cmdColDA->count);
+    ColDA* schemaColDA = table->schema.colDA; // shorthand
+
+    // ColDA* schemaColDA = init_ColDA(cmdColDA->count);
 
     for (int i = 0; i < cmdColDA->count; i++) {
         Col* cmdCol = cmdColDA->cols[i];
@@ -192,7 +194,7 @@ ColDA* deepCopyCols(Command* command) {
         if (strlen(cmdCol->name) > MAX_COL_NAME) {
             command->errMsg = strdup("column name is too long");
             command->type = CMD_ERROR;
-            return NULL;
+            return;
         }
 
         schemaCol->name = strdup(cmdCol->name);
@@ -202,7 +204,6 @@ ColDA* deepCopyCols(Command* command) {
         }
         push_ColDA(schemaColDA, schemaCol);
     }
-    return schemaColDA;
 }
 
 bool validateCreate(TableDA* tableDA, Command* command) {
@@ -229,10 +230,13 @@ Table* createTable(TableDA* tableDA, Command* command) {
 
     if (!validateCreate(tableDA, command)) return NULL;
 
-    Table* table = make_Table(command->tableName);
+    Table* table = make_Table(command->tableName, 4, 1);
 
-    table->schema.colDA = deepCopyCols(command);
-    if (!table->schema.colDA) return NULL;
+    deepCopyCols(table, command);
+    if (!table->schema.colDA->count) {
+        // free_Table()
+        return NULL;
+    }
 
     size_t rowSize = calcRowValuesSize(&table->schema) + calcRowMetadataSize();
 
@@ -298,7 +302,7 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
             }
 
             char* rawValue = cmdRowDA->rows[i]->valueDA->values[mappedIndex]->as.strV;
-
+ 
             if (!rawValue) {
                 command->errMsg = strdup("no value for a particular column");
                 command->type = CMD_ERROR;
@@ -316,6 +320,7 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
                         command->errMsg = strdup("int column has non-int value");
                         command->type = CMD_ERROR;
                     } else {
+                        value->type = TYPE_INT;
                         value->as.intV = val;
                     }
                     break;
@@ -323,8 +328,10 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
                 case TYPE_BOOL:
                     if (strcmp(rawValue, "true") == 0) {
                         value->as.boolV = true;
+                        value->type = TYPE_BOOL;
                     } else if (strcmp(rawValue, "false") == 0) {
                         value->as.boolV = false;
+                        value->type = TYPE_BOOL;
                     } else {
                         command->errMsg = strdup("bool column has non-bool value");
                         command->type = CMD_ERROR;
@@ -338,6 +345,7 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
                     } else {
                         // strdup will choose the 'correct' length - not the length of VARCHAR, leading to garbage values in Page
                         value->as.strV = strdup(rawValue);
+                        value->type = TYPE_VARCHAR;
                         // values[j].as.strV = calloc(1, VARCHAR);
                         // strncpy(values[j].as.strV, rawValue, VARCHAR - 1);
                     }
@@ -440,9 +448,13 @@ bool insertRecord(TableDA* tableDA, Command* command) {
     int* colMap = createSchemaToCmdMap(table, command);
 
     RowDA* validatedRowDA = typedRowsFromInsertCmd(table, command, colMap);
+    free(colMap);
+
     if (!validatedRowDA) return false;
 
     insertRowsIntoPages(table, command, validatedRowDA);
+
+    // free_rowDA(validatedRowDA);
 
     return true;
 }
@@ -666,11 +678,13 @@ SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
 
     int* colMap = createCmdToSchemaMap(table, command);
 
-    RowDA* rowDA = getRowsFromDB(table, command, colMap);
+    RowDA* rowsFromDB = getRowsFromDB(table, command, colMap);
+    
+    free(colMap);
 
     SelectResponse* selectResponse = calloc(1, sizeof(SelectResponse));
     selectResponse->colDA = command->as.select->colDA;
-    selectResponse->rowDA = rowDA;
+    selectResponse->rowDA = rowsFromDB;
 
     return selectResponse;
 }

@@ -38,10 +38,9 @@ void test_save_database(void) {
 void test_save_table(void) {
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = loadDatabase("unitTestDatabase");
-    Table* table = make_Table("unitTestTable");
+    Table* table = make_Table("unitTestTable", 3, 1);
     push_TableDA(tableDA, table);
     
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -67,7 +66,7 @@ void test_save_table(void) {
 
     int pageCapacity;
     fread(&pageCapacity, sizeof(int), 1, fpTable);
-    TEST_ASSERT_EQUAL_INT(4, pageCapacity);
+    TEST_ASSERT_EQUAL_INT(1, pageCapacity);
 
     int rowSize;
     fread(&rowSize, sizeof(int), 1, fpTable);

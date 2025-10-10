@@ -13,20 +13,19 @@ void test_insert_into_one_column_one_row(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
-    push_TableDA(tableDA, table);
+    Table* table = make_Table("myTable", 1, 1);
 
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
+    push_TableDA(tableDA, table);
+
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(4);
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
 
     // values
@@ -34,7 +33,6 @@ void test_insert_into_one_column_one_row(void) {
     push_ValueDA(valueDA, make_Value("47"));
 
     // rows
-    cmd->as.insert->rowsDA = init_RowDA(4);
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
 
     TEST_ASSERT_NULL(table->pageDA->pages[0]);
@@ -49,16 +47,18 @@ void test_insert_into_one_column_one_row(void) {
     Row* rowZero = deserializeRowFromPage(table, 0);
 
     TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[0]->as.intV);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_three_columns_one_row(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
     
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -67,10 +67,9 @@ void test_insert_into_three_columns_one_row(void) {
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 3, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(3);
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
@@ -82,7 +81,6 @@ void test_insert_into_three_columns_one_row(void) {
     push_ValueDA(valueDA, make_Value("true"));
 
     // rows
-    cmd->as.insert->rowsDA = init_RowDA(4);
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
 
     // pre-assertions
@@ -104,17 +102,18 @@ void test_insert_into_three_columns_one_row(void) {
     TEST_ASSERT_EQUAL_STRING("chris", extractedRow->valueDA->values[1]->as.strV);
     TEST_ASSERT_EQUAL_INT(true, extractedRow->valueDA->values[2]->as.boolV);
 
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
     // schema cols
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -123,10 +122,9 @@ void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 3, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(3);
     push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
@@ -138,7 +136,6 @@ void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
     push_ValueDA(valueDA, make_Value("47"));
 
     // cmd rows
-    cmd->as.insert->rowsDA = init_RowDA(4);
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
 
     TEST_ASSERT_NULL(table->pageDA->pages[0]);
@@ -157,32 +154,31 @@ void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
     TEST_ASSERT_EQUAL_INT(47, extractedRow->valueDA->values[0]->as.intV);
     TEST_ASSERT_EQUAL_STRING("chris", extractedRow->valueDA->values[1]->as.strV);
     TEST_ASSERT_EQUAL_INT(true, extractedRow->valueDA->values[2]->as.boolV);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_one_column_three_rows(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
     // schema cols
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 3);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
 
     // cmd values & rows
-    cmd->as.insert->rowsDA = init_RowDA(3);
-
     ValueDA* valueDA1 = init_ValueDA(1);
     push_ValueDA(valueDA1, make_Value("2"));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA1));
@@ -211,44 +207,48 @@ void test_insert_into_one_column_three_rows(void) {
     TEST_ASSERT_EQUAL_INT(2, rowZero->valueDA->values[0]->as.intV);
     TEST_ASSERT_EQUAL_INT(4, rowOne->valueDA->values[0]->as.intV);
     TEST_ASSERT_EQUAL_INT(8, rowTwo->valueDA->values[0]->as.intV);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_table_not_found(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myOtherTable");
+    Command* cmd = makeInsertCommand("myOtherTable", 1, 1);
 
     bool isSuccess = insertRecord(tableDA, cmd);
 
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("table not found", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_col_not_in_schema(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
     // schema cols
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
 
     TEST_ASSERT_NULL(table->pageDA->pages[0]);
@@ -258,17 +258,19 @@ void test_insert_into_col_not_in_schema(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("unrecognized column entered", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_duplicate_col(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 2, 1);
     push_TableDA(tableDA, table);
 
     // schema cols
-    table->schema.colDA = init_ColDA(2);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT));
 
@@ -276,10 +278,9 @@ void test_insert_into_duplicate_col(void) {
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 2, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
 
@@ -288,15 +289,17 @@ void test_insert_into_duplicate_col(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("duplicate column entered", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_no_value_for_col(void) {
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 2, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(2);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT));
 
@@ -304,16 +307,13 @@ void test_insert_into_no_value_for_col(void) {
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 2, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
     push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
 
     // cmd values & rows
-    cmd->as.insert->rowsDA = init_RowDA(3);
-
     ValueDA* valueDA = init_ValueDA(1);
     push_ValueDA(valueDA, make_IntValue(2));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
@@ -323,31 +323,30 @@ void test_insert_into_no_value_for_col(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("no value for a particular column", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_int_value_not_int(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(2);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
 
     // cmd values & rows
-    cmd->as.insert->rowsDA = init_RowDA(3);
-
     ValueDA* valueDA = init_ValueDA(1);
     push_ValueDA(valueDA, make_Value("fourty-seven"));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
@@ -357,31 +356,30 @@ void test_insert_into_int_value_not_int(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("int column has non-int value", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_bool_value_not_bool(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(2);
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
 
     // cmd values & rows
-    cmd->as.insert->rowsDA = init_RowDA(3);
-
     ValueDA* valueDA = init_ValueDA(1);
     push_ValueDA(valueDA, make_Value("47"));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
@@ -391,31 +389,30 @@ void test_insert_into_bool_value_not_bool(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("bool column has non-bool value", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 void test_insert_into_string_value_too_long(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(2);
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     // INSERT STRUCT
-    Command* cmd = makeInsertCommand("myTable");
+    Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    cmd->as.insert->colDA = init_ColDA(1);
     push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
 
     // cmd values & rows
-    cmd->as.insert->rowsDA = init_RowDA(3);
-
     ValueDA* valueDA = init_ValueDA(1);
     push_ValueDA(valueDA, make_Value("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
@@ -425,6 +422,9 @@ void test_insert_into_string_value_too_long(void) {
     TEST_ASSERT_EQUAL_INT(false, isSuccess);
     TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
     TEST_ASSERT_EQUAL_STRING("string is too long", cmd->errMsg);
+
+    free_TableDA(tableDA);
+    free_Command(cmd);
 }
 
 int main(void) {

@@ -84,6 +84,22 @@ test-ctrl-debug:
 	@echo "Running test: Controller"
 	@gdb -tui ./build/controller/test_controller.out
 
+test-c-db-debug:
+	@echo "Running test: createDB"
+	@gdb -tui ./build/database/test_createDB.out
+
+test-i-db-debug:
+	@echo "Running test: insertDB"
+	@gdb -tui ./build/database/test_insertDB.out
+
+test-s-db:
+	@echo "Running test: selectDB"
+	@./build/database/test_selectDB.out
+
+test-s-db-debug:
+	@echo "Running test: selectDB"
+	@gdb -tui ./build/database/test_selectDB.out
+
 # Run main application
 run: $(MAIN_OUTPUT)
 	./$<

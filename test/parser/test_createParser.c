@@ -28,7 +28,7 @@ void test_cmd_parse_one_simple_column(void) {
     TEST_ASSERT_EQUAL_INT(TYPE_INT, cmd->as.create->colDA->cols[0]->type);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_3_different_columns(void) {
@@ -61,7 +61,7 @@ void test_cmd_parse_3_different_columns(void) {
     TEST_ASSERT_EQUAL_INT(TYPE_VARCHAR, col2->type);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_unknown_col_type(void) {
@@ -80,7 +80,7 @@ void test_cmd_parse_unknown_col_type(void) {
     TEST_ASSERT_EQUAL_STRING("Unknown column type entered", cmd->errMsg);
 
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_unknown_col_attr(void) {
@@ -99,7 +99,7 @@ void test_cmd_parse_unknown_col_attr(void) {
     TEST_ASSERT_EQUAL_STRING("Unknown column attribute entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_table(void) {
@@ -118,7 +118,7 @@ void test_cmd_parse_no_table(void) {
     TEST_ASSERT_EQUAL_STRING("Syntax error", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_tablename(void) {
@@ -137,7 +137,7 @@ void test_cmd_parse_no_tablename(void) {
     TEST_ASSERT_EQUAL_STRING("No table name entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_col_definition(void) {
@@ -156,7 +156,7 @@ void test_cmd_parse_no_col_definition(void) {
     TEST_ASSERT_EQUAL_STRING("No column definitions entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_coltype(void) {
@@ -175,7 +175,7 @@ void test_cmd_parse_no_coltype(void) {
     TEST_ASSERT_EQUAL_STRING("No column type entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_coltype_second_col(void) {
@@ -194,7 +194,7 @@ void test_cmd_parse_no_coltype_second_col(void) {
     TEST_ASSERT_EQUAL_STRING("No column type entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_cmd_parse_no_parent_parens(void) {
@@ -213,7 +213,7 @@ void test_cmd_parse_no_parent_parens(void) {
     TEST_ASSERT_EQUAL_STRING("No column type entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_drop_parse(void) {
@@ -232,7 +232,7 @@ void test_drop_parse(void) {
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_drop_parse_no_table_keyword(void) {
@@ -251,7 +251,7 @@ void test_drop_parse_no_table_keyword(void) {
     TEST_ASSERT_EQUAL_STRING("Syntax error", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 void test_drop_parse_no_tablename(void) {
@@ -270,7 +270,7 @@ void test_drop_parse_no_tablename(void) {
     TEST_ASSERT_EQUAL_STRING("No table name entered", cmd->errMsg);
     
     freeTokenArray(arr);
-    freeCommand(cmd);
+    free_Command(cmd);
 }
 
 int main(void) {

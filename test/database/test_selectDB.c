@@ -13,10 +13,9 @@ void test_select_all_one_row_one_col(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
@@ -44,16 +43,19 @@ void test_select_all_one_row_one_col(void) {
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
     TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[0]->as.intV);
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 void test_select_all_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -87,16 +89,19 @@ void test_select_all_one_row_three_cols(void) {
     TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[0]->as.intV);
     TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[1]->as.strV);
     TEST_ASSERT_EQUAL_INT(true, rowZero->valueDA->values[2]->as.boolV);
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 void test_select_all_three_rows_one_col(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
@@ -143,16 +148,19 @@ void test_select_all_three_rows_one_col(void) {
 
     TEST_ASSERT_EQUAL_INT(false, rowTwo->isDeleted);
     TEST_ASSERT_EQUAL_INT(789, rowTwo->valueDA->values[0]->as.intV);
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 void test_select_one_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -188,16 +196,19 @@ void test_select_one_one_row_three_cols(void) {
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
     TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[0]->as.strV);
     // haven't found a good way to safely check that other values are NULL
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 void test_select_two_random_order_one_row_three_cols(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(3);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
     push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
     push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
@@ -234,16 +245,19 @@ void test_select_two_random_order_one_row_three_cols(void) {
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
     TEST_ASSERT_EQUAL_STRING("Chris", rowZero->valueDA->values[0]->as.strV);
     TEST_ASSERT_EQUAL_INT(47, rowZero->valueDA->values[1]->as.intV);
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 void test_select_all_three_rows_one_col_where_col_eq(void) {
 
     // TABLE + SCHEMA STRUCT
     TableDA* tableDA = init_TableDA(1);
-    Table* table = make_Table("myTable");
+    Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    table->schema.colDA = init_ColDA(1);
     push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
@@ -286,6 +300,10 @@ void test_select_all_three_rows_one_col_where_col_eq(void) {
 
     TEST_ASSERT_EQUAL_INT(false, rowZero->isDeleted);
     TEST_ASSERT_EQUAL_INT(456, rowZero->valueDA->values[0]->as.intV);
+
+    free_TableDA(tableDA);
+    free_SelectResponse(selectResponse);
+    free_Command(cmd);
 }
 
 int main(void) {
