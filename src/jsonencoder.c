@@ -1,5 +1,31 @@
 #include "jsonencoder.h"
 
+
+/*
+response = {
+    data: [],
+    message: ''    
+}
+
+*/
+
+char* dataResponse(char* message, char* data) {
+    char* buffer = calloc(MAX_JSON_OUTPUT, 1);
+    snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s\",\"data\":%s}", message, data);
+    return buffer;
+}
+
+char* messageResponse(char* message, char* string) {
+    char* buffer = calloc(MAX_JSON_OUTPUT, 1);
+
+    if (string) {
+        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s: %s\"}", message, string);
+    } else {
+        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s\"}", message);
+    }
+    return buffer;
+}
+
 // rowDA is rows from DB
 // colDA is cols from select cmd
 char* encodeSelectionToJSON(SelectResponse* selectResponse) {

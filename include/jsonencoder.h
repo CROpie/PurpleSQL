@@ -6,5 +6,7 @@
 #define MAX_JSON_OUTPUT 1024
 
 char* encodeSelectionToJSON(SelectResponse* selectResponse);
+char* messageResponse(char* message, char* string);
+char* dataResponse(char* message, char* data);
 
 #endif
