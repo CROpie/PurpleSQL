@@ -689,7 +689,7 @@ SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
     return selectResponse;
 }
 
-TableDA* dropTable(TableDA* tableDA, Command* command) {
+bool dropTable(TableDA* tableDA, Command* command) {
     Table* table = findTable(tableDA, command->tableName);
 
     if (!table) {
@@ -715,17 +715,29 @@ TableDA* dropTable(TableDA* tableDA, Command* command) {
             break;
     }
 
-    if (command->type == CMD_ERROR) return tableDA;
+    if (command->type == CMD_ERROR) return false;
 
-    TableDA* newTableDA = init_TableDA(4);
+    // TableDA* newTableDA = init_TableDA(4);
 
-    for (int i = 0; i < tableDA->count; i++) {
+    // for (int i = 0; i < tableDA->count; i++) {
+    //     if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
+    //         continue;
+    //     }
+    //     push_TableDA(newTableDA, tableDA->tables[i]);
+    // }
+
+    for (int i = 0; i < tableDA->count; ) {
         if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
-            continue;
+            for (int j = i; j < tableDA->count - 1; j++) {
+                tableDA->tables[j] = tableDA->tables[j + 1];
+            }
+            tableDA->count--;
+        } else {
+            i++;
         }
-        push_TableDA(newTableDA, tableDA->tables[i]);
     }
+    deleteTableFiles(table->name);
+    free_Table(table);
 
-    // need to delete table metadata from file
-    return newTableDA;
+    return true;
 }

@@ -137,7 +137,7 @@ void insertIntoAlgo(TokenArray* arr, Command* command) {
 
     int i = 5;
 
-    while (arr->tokens[i]) {
+    while (arr->tokens[i] && i < arr->tokenCount) {
         TokenArray* rowTokens = tokenizeInnerParens(arr->tokens[i]);
 
         Row* row = calloc(1, sizeof(Row));
@@ -207,7 +207,10 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
     i++;
 
     // No where clause
-    if (!arr->tokens[i]) return;
+    if (!arr->tokens[i]) {
+        command->as.select->w_clause = NULL;
+        return;
+    };
 
     if (strncmp(arr->tokens[i], "WHERE", 5) != 0) {
         command->type = CMD_ERROR;

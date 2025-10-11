@@ -75,6 +75,25 @@ void test_select_table(void) {
     free(tableDA);
 }
 
+void test_drop_table(void) {
+    TableDA* tableDA = loadDatabase(DB_NAME);
+
+    char insertSQL[] = "DROP TABLE ctrlTable;";
+    char* input = strdup(insertSQL);
+
+    char* response = run(tableDA, input, DB_NAME);
+
+    Table* table = findTable(tableDA, "ctrlTable");
+
+    TEST_ASSERT_NULL_MESSAGE(table, "attempt find table");
+
+    FILE* fpMeta = fopen("data/ctrlTable/ctrlTable.meta", "r");
+    TEST_ASSERT_NULL_MESSAGE(fpMeta, "attempt load table metadata");
+    
+    FILE* fpData = fopen("data/ctrlTable/ctrlTable.db", "r");
+    TEST_ASSERT_NULL_MESSAGE(fpData, "attempt load table data");
+}
+
 
 int main(void) {
     UNITY_BEGIN();
@@ -82,4 +101,5 @@ int main(void) {
     RUN_TEST(test_create_table);
     RUN_TEST(test_insert_table);
     RUN_TEST(test_select_table);
+    RUN_TEST(test_drop_table);
 }
