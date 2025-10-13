@@ -24,7 +24,7 @@ void test_clean_slate(void) {
 void test_create_table(void) {
     TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
 
-    char createSQL[] = "CREATE TABLE ctrlTable ( id INT, username VARCHAR, isAdmin BOOL );";
+    char createSQL[] = "CREATE TABLE ctrlTable ( id INT, username VARCHAR(64), isAdmin BOOL );";
     char* input = strdup(createSQL);
 
     char* response = run(tableDA, input, DB_NAME);

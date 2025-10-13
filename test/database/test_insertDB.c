@@ -15,7 +15,7 @@ void test_insert_into_one_column_one_row(void) {
     TableDA* tableDA = init_TableDA(1);
     Table* table = make_Table("myTable", 1, 1);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -26,7 +26,7 @@ void test_insert_into_one_column_one_row(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
 
     // values
     ValueDA* valueDA = init_ValueDA(4);
@@ -59,9 +59,9 @@ void test_insert_into_three_columns_one_row(void) {
     Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
     
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 255));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -70,9 +70,9 @@ void test_insert_into_three_columns_one_row(void) {
     Command* cmd = makeInsertCommand("myTable", 3, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED, -1));
 
     // values
     ValueDA* valueDA = init_ValueDA(3);
@@ -114,9 +114,9 @@ void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
     push_TableDA(tableDA, table);
 
     // schema cols
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 255));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -125,9 +125,9 @@ void test_insert_into_three_columns_one_row_order_different_to_schema(void) {
     Command* cmd = makeInsertCommand("myTable", 3, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
 
     // cmd values
     ValueDA* valueDA = init_ValueDA(3);
@@ -167,7 +167,7 @@ void test_insert_into_one_column_three_rows(void) {
     push_TableDA(tableDA, table);
 
     // schema cols
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -176,7 +176,7 @@ void test_insert_into_one_column_three_rows(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 3);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
 
     // cmd values & rows
     ValueDA* valueDA1 = init_ValueDA(1);
@@ -240,7 +240,7 @@ void test_insert_into_col_not_in_schema(void) {
     push_TableDA(tableDA, table);
 
     // schema cols
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -249,7 +249,7 @@ void test_insert_into_col_not_in_schema(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED, -1));
 
     TEST_ASSERT_NULL(table->pageDA->pages[0]);
 
@@ -271,8 +271,8 @@ void test_insert_into_duplicate_col(void) {
     push_TableDA(tableDA, table);
 
     // schema cols
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + 2 * sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -281,8 +281,8 @@ void test_insert_into_duplicate_col(void) {
     Command* cmd = makeInsertCommand("myTable", 2, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED, -1));
 
     bool isSuccess = insertRecord(tableDA, cmd);
 
@@ -300,8 +300,8 @@ void test_insert_into_no_value_for_col(void) {
     Table* table = make_Table("myTable", 2, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("age", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + 2 * sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -310,8 +310,8 @@ void test_insert_into_no_value_for_col(void) {
     Command* cmd = makeInsertCommand("myTable", 2, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.insert->colDA, make_Col("age", TYPE_UNDEFINED, -1));
 
     // cmd values & rows
     ValueDA* valueDA = init_ValueDA(1);
@@ -335,7 +335,7 @@ void test_insert_into_int_value_not_int(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -344,7 +344,7 @@ void test_insert_into_int_value_not_int(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("id", TYPE_UNDEFINED, -1));
 
     // cmd values & rows
     ValueDA* valueDA = init_ValueDA(1);
@@ -368,7 +368,7 @@ void test_insert_into_bool_value_not_bool(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -377,7 +377,7 @@ void test_insert_into_bool_value_not_bool(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("isAdmin", TYPE_UNDEFINED, -1));
 
     // cmd values & rows
     ValueDA* valueDA = init_ValueDA(1);
@@ -401,7 +401,8 @@ void test_insert_into_string_value_too_long(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
+    // parser will store length + 1 to account for null terminator
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 9 + 1));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -410,11 +411,11 @@ void test_insert_into_string_value_too_long(void) {
     Command* cmd = makeInsertCommand("myTable", 1, 1);
 
     // cmd cols
-    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.insert->colDA, make_Col("username", TYPE_UNDEFINED, -1));
 
     // cmd values & rows
     ValueDA* valueDA = init_ValueDA(1);
-    push_ValueDA(valueDA, make_Value("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    push_ValueDA(valueDA, make_Value("1234567890"));
     push_RowDA(cmd->as.insert->rowsDA, make_Row(false, valueDA));
 
     bool isSuccess = insertRecord(tableDA, cmd);

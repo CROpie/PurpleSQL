@@ -1,5 +1,27 @@
 #include "parser.h"
 
+
+/*
+    If the type has a standard length, return that
+    If it is VARCHAR, extract the value from the token and return it as an int
+    -1 for errors
+*/
+int determineColLength(ColType type, char* token) {
+    int size;
+    switch (type) {
+        case TYPE_BOOL:
+            size = sizeof(bool);
+            break;
+        case TYPE_INT:
+            size = sizeof(int);
+            break;
+        case TYPE_VARCHAR:
+            size = extractSizeAsInt(token);
+            break;
+    }
+    return size;
+}
+
 void createTableAlgo(TokenArray* arr, Command* command) {
     C_Cmd* cmd = calloc(1, sizeof(C_Cmd));
 
@@ -49,7 +71,17 @@ void createTableAlgo(TokenArray* arr, Command* command) {
             return;
         }
 
+        int length = determineColLength(colType, parTokens->tokens[i]);
+
+        // currently only possible error is during VARCHAR parsing
+        if (length == -1) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error in VARCHAR");
+            return;
+        }
+
         col->type = colType;
+        col->length = length;
         i++;
 
         // no attributes & final column

@@ -41,11 +41,11 @@ void test_save_table(void) {
     Table* table = make_Table("unitTestTable", 3, 1);
     push_TableDA(tableDA, table);
     
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
-    table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
+    table->schema.rowSize = sizeof(bool) + sizeof(int) + 65 + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
 
     saveTableMetadata(table);
@@ -70,11 +70,11 @@ void test_save_table(void) {
 
     int rowSize;
     fread(&rowSize, sizeof(int), 1, fpTable);
-    TEST_ASSERT_EQUAL_INT(134, rowSize);
+    TEST_ASSERT_EQUAL_INT(71, rowSize);
     
     int rowsPerPage;
     fread(&rowsPerPage, sizeof(int), 1, fpTable);
-    TEST_ASSERT_EQUAL_INT(30, rowsPerPage);
+    TEST_ASSERT_EQUAL_INT(57, rowsPerPage);
 
     int schemaColCount;
     fread(&schemaColCount, sizeof(int), 1, fpTable);
@@ -158,9 +158,9 @@ void test_save_data(void) {
     fread(&id, sizeof(int), 1, fpData);
     TEST_ASSERT_EQUAL_INT_MESSAGE(47, id, "id");
 
-    char* username = calloc(1, VARCHAR);
-    fread(username, VARCHAR, 1, fpData);
-    username[VARCHAR] = '\0';
+    char* username = calloc(1, 64 + 1);
+    fread(username, 64 + 1, 1, fpData);
+    username[64 + 1] = '\0';
     TEST_ASSERT_EQUAL_STRING_MESSAGE("Chris", username, "username");
 
     bool isAdmin;

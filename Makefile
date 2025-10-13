@@ -68,6 +68,10 @@ test-one:
 	@echo "Running test: $(NAME)"
 	@./build/$(NAME)
 
+test-c-parser-debug:
+	@echo "Running test: Create Parser"
+	@gdb -tui ./build/parser/test_createParser.out
+
 test-persist:
 	@echo "Running test: Persist"
 	@./build/persister/test_persist.out

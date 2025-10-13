@@ -49,16 +49,19 @@ void test_cmd_parse_3_different_columns(void) {
     Col* col0 = cmd->as.create->colDA->cols[0];
     TEST_ASSERT_EQUAL_STRING("id", col0->name);
     TEST_ASSERT_EQUAL_INT(TYPE_INT, col0->type);
+    TEST_ASSERT_EQUAL_INT(sizeof(int), col0->length);
     // TEST_ASSERT_EQUAL_INT(COL_AUTO_INCREMENT, col0.colAttrDA->colAttrs[0]);
     // TEST_ASSERT_EQUAL_INT(COL_UNIQUE, col0.colAttrDA->colAttrs[1]);
 
     Col* col1 = cmd->as.create->colDA->cols[1];
     TEST_ASSERT_EQUAL_STRING("isDeleted", col1->name);
     TEST_ASSERT_EQUAL_INT(TYPE_BOOL, col1->type);
+    TEST_ASSERT_EQUAL_INT(sizeof(bool), col1->length);
 
     Col* col2 = cmd->as.create->colDA->cols[2];
     TEST_ASSERT_EQUAL_STRING("message", col2->name);
     TEST_ASSERT_EQUAL_INT(TYPE_VARCHAR, col2->type);
+    TEST_ASSERT_EQUAL_INT(255 + 1, col2->length);
 
     freeTokenArray(arr);
     free_Command(cmd);
@@ -216,6 +219,82 @@ void test_cmd_parse_no_parent_parens(void) {
     free_Command(cmd);
 }
 
+void test_cmd_parse_invalid_varchar_value(void) {
+
+    TokenArray* arr = initTokenArray(4);
+    const char* toks[] = {"CREATE", "TABLE", "myTable", "username VARCHAR(one)"};
+
+    testPushToks(arr, toks, 4);
+
+    Command* cmd = malloc(sizeof(Command));
+    cmd->type = CMD_CREATE;
+
+    createTableAlgo(arr, cmd);
+
+    TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
+    TEST_ASSERT_EQUAL_STRING("Syntax error in VARCHAR", cmd->errMsg);
+    
+    freeTokenArray(arr);
+    free_Command(cmd);
+}
+
+void test_cmd_parse_no_varchar_value(void) {
+
+    TokenArray* arr = initTokenArray(4);
+    const char* toks[] = {"CREATE", "TABLE", "myTable", "username VARCHAR"};
+
+    testPushToks(arr, toks, 4);
+
+    Command* cmd = malloc(sizeof(Command));
+    cmd->type = CMD_CREATE;
+
+    createTableAlgo(arr, cmd);
+
+    TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
+    TEST_ASSERT_EQUAL_STRING("Syntax error in VARCHAR", cmd->errMsg);
+    
+    freeTokenArray(arr);
+    free_Command(cmd);
+}
+
+void test_cmd_parse_no_varchar_value_in_parens(void) {
+
+    TokenArray* arr = initTokenArray(4);
+    const char* toks[] = {"CREATE", "TABLE", "myTable", "username VARCHAR()"};
+
+    testPushToks(arr, toks, 4);
+
+    Command* cmd = malloc(sizeof(Command));
+    cmd->type = CMD_CREATE;
+
+    createTableAlgo(arr, cmd);
+
+    TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
+    TEST_ASSERT_EQUAL_STRING("Syntax error in VARCHAR", cmd->errMsg);
+    
+    freeTokenArray(arr);
+    free_Command(cmd);
+}
+
+void test_cmd_parse_negative_varchar_value(void) {
+
+    TokenArray* arr = initTokenArray(4);
+    const char* toks[] = {"CREATE", "TABLE", "myTable", "username VARCHAR(-47)"};
+
+    testPushToks(arr, toks, 4);
+
+    Command* cmd = malloc(sizeof(Command));
+    cmd->type = CMD_CREATE;
+
+    createTableAlgo(arr, cmd);
+
+    TEST_ASSERT_EQUAL_INT(CMD_ERROR, cmd->type);
+    TEST_ASSERT_EQUAL_STRING("Syntax error in VARCHAR", cmd->errMsg);
+    
+    freeTokenArray(arr);
+    free_Command(cmd);
+}
+
 void test_drop_parse(void) {
 
     TokenArray* arr = initTokenArray(4);
@@ -289,10 +368,13 @@ int main(void) {
 
     RUN_TEST(test_cmd_parse_no_parent_parens);
 
+    RUN_TEST(test_cmd_parse_invalid_varchar_value);
+    RUN_TEST(test_cmd_parse_no_varchar_value);
+    RUN_TEST(test_cmd_parse_no_varchar_value_in_parens);
+    RUN_TEST(test_cmd_parse_negative_varchar_value);
+
     // DROP
     RUN_TEST(test_drop_parse);
     RUN_TEST(test_drop_parse_no_table_keyword);
     RUN_TEST(test_drop_parse_no_tablename);
-
-
 }

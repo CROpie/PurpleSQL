@@ -82,6 +82,7 @@ Table* loadTableMetadata(char* tableName) {
         col->name = calloc(MAX_COL_NAME, 1);
         fread(col->name, 1, MAX_COL_NAME, fp);
         fread(&col->type, sizeof(ColType), 1, fp);
+        fread(&col->length, sizeof(int), 1, fp);
         fread(&col->attr, sizeof(bool), 8, fp);
         schemaColDA->cols[i] = col;
     }
@@ -109,6 +110,7 @@ void saveTableMetadata(Table* table) {
         Col* col = schemaColDA->cols[i];
         fwrite(col->name, 1, MAX_COL_NAME, fp);
         fwrite(&col->type, sizeof(ColType), 1, fp);
+        fwrite(&col->length, sizeof(int), 1, fp);
         fwrite(&col->attr, sizeof(bool), 8, fp);
     }
     fclose(fp);

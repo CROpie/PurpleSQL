@@ -22,6 +22,7 @@ char* extractWord(char** str);
 char* extractParensInclusive(char** str);
 char* extractOperand(char** str);
 char* extractParensString(char** str);
+int extractSizeAsInt(char* token);
 
 TokenArray* initTokenArray(int capacity);
 void pushToken(TokenArray* arr, char* token);

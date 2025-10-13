@@ -61,6 +61,43 @@
 */
 
 /*
+    Take value out of VARCHAR parentheses
+    Doesn't analyze the value, as long as it is INT it is ok
+    Errors returned as -1
+*/
+int extractSizeAsInt(char* token) {
+    if (strncmp(token, "VARCHAR", 7) != 0) return -1;
+
+    char* ptr = token + 7;
+
+    while (*ptr && *ptr != '(') ptr++;
+    if (*ptr != '(') return -1;
+
+    ptr++;
+
+    char* start = ptr;
+
+    while (*ptr && *ptr != ')') ptr++;
+    if (!*ptr) return -1;
+
+    size_t len = ptr - start;
+    char num[16];
+    memcpy(num, start, len);
+    num[len] = '\0';
+
+    char* endptr;
+    int val = (int) strtol(num, &endptr, 10);
+    if (*endptr != '\0' || val < 1) {
+        val = -1;
+    } else {
+        // add extra space for null terminator
+        val++;
+    }
+
+    return val;
+}
+
+/*
     Advance pointer to skip leading whitespace
     Trim trailing whitespace by setting a new null terminator
     Return new pointer to first non-whitespace character

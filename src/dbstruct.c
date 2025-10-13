@@ -170,10 +170,11 @@ Table* make_Table(char* tableName, int colCap, int pageCap) {
     return table;
 }
 
-Col* make_Col(char* name, ColType type) {
+Col* make_Col(char* name, ColType type, int length) {
     Col* col = calloc(1, sizeof(Col));
     col->name = strdup(name);
     col->type = type;
+    col->length = length;
     return col;
 }
 

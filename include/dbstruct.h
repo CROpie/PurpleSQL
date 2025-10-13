@@ -10,7 +10,6 @@
 #define PAGE_SIZE 4096
 #define MAX_COL_NAME 31 // not including '\0'
 #define MAX_TABLE_NAME 31 // not including '\0'
-#define VARCHAR 128 // temporary value. includes '\0'
 
 /* COMMON ENUMS */
 typedef enum {
@@ -67,6 +66,7 @@ typedef struct {
     char* name;
     ColType type;
     bool attr[8];
+    int length;
 } Col;
 
 typedef struct {
@@ -229,7 +229,7 @@ void free_SelectResponse(SelectResponse* selectResponse);
 /* MAKE: HELPERS FOR UNIT TESTS */
 Table* make_Table(char* tableName, int colCap, int pageCap);
 Row* make_Row(bool isDeleted, ValueDA* valueDA);
-Col* make_Col(char* name, ColType type);
+Col* make_Col(char* name, ColType type, int length);
 
 Value* make_Value(char* strV);
 Value* make_IntValue(int intV);

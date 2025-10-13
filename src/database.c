@@ -97,20 +97,21 @@ Row* deserializeRowFromPage(Table* table, int rowIndex) {
     for (int i = 0; i < schemaColDA->count; i++) {
         
         Value* value = calloc(1, sizeof(Value));
+        Col* col = schemaColDA->cols[i];
 
-        switch (schemaColDA->cols[i]->type) {
+        switch (col->type) {
             case TYPE_INT:
-                memcpy(&value->as.intV, &page->data[offset], sizeof(int));
-                offset += sizeof(int);
+                memcpy(&value->as.intV, &page->data[offset], col->length);
+                offset += col->length;
                 break;
             case TYPE_BOOL:
-                memcpy(&value->as.boolV, &page->data[offset], sizeof(bool));
-                offset += sizeof(bool);
+                memcpy(&value->as.boolV, &page->data[offset], col->length);
+                offset += col->length;
                 break;
             case TYPE_VARCHAR:
-                value->as.strV = calloc(1, VARCHAR);
-                memcpy(value->as.strV, &page->data[offset], VARCHAR);
-                offset += VARCHAR;
+                value->as.strV = calloc(1, col->length);
+                memcpy(value->as.strV, &page->data[offset], col->length);
+                offset += col->length;
                 break;
         }
 
@@ -132,19 +133,20 @@ void serializeRowToPage(Table* table, Page* page, Row* row) {
     for (int i = 0; i < table->schema.colDA->count; i++) {
 
         Value* value = row->valueDA->values[i];
+        Col* col = table->schema.colDA->cols[i];
 
-        switch (table->schema.colDA->cols[i]->type) {
+        switch (col->type) {
             case TYPE_INT:
-                memcpy(&page->data[offset], &value->as.intV, sizeof(int));
-                offset += sizeof(int);
+                memcpy(&page->data[offset], &value->as.intV, col->length);
+                offset += col->length;
                 break;
             case TYPE_BOOL:
-                memcpy(&page->data[offset], &value->as.boolV, sizeof(bool));
-                offset += sizeof(bool);
+                memcpy(&page->data[offset], &value->as.boolV, col->length);
+                offset += col->length;
                 break;
             case TYPE_VARCHAR:
-                memcpy(&page->data[offset], value->as.strV, VARCHAR);
-                offset += VARCHAR;
+                memcpy(&page->data[offset], value->as.strV, col->length);
+                offset += col->length;
                 break;
         }
     }
@@ -162,20 +164,11 @@ size_t calcRowMetadataSize() {
 }
 
 /* Could perform this during col iteration in createTable(), want to keep it separate */
+// since updating 
 size_t calcRowValuesSize(TableSchema* schema) {
     size_t rowValuesSize = 0;
     for (int i = 0; i < schema->colDA->count; i++) {
-        switch (schema->colDA->cols[i]->type) {
-            case TYPE_BOOL:
-                rowValuesSize += sizeof(bool);
-                break;
-            case TYPE_INT:
-                rowValuesSize += sizeof(int);
-                break;
-            case TYPE_VARCHAR:
-                rowValuesSize += VARCHAR;
-                break;
-        }
+        rowValuesSize += schema->colDA->cols[i]->length;
     }
     return rowValuesSize;
 }
@@ -198,6 +191,7 @@ void deepCopyCols(Table* table, Command* command) {
         }
 
         schemaCol->name = strdup(cmdCol->name);
+        schemaCol->length = cmdCol->length;
         schemaCol->type = cmdCol->type;
         for (int j = 0; j < 8; j++) {
             schemaCol->attr[j] = cmdCol->attr[j];
@@ -339,15 +333,15 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
                     break;
 
                 case TYPE_VARCHAR:
-                    if (strlen(rawValue) >= VARCHAR) {
+                    if (strlen(rawValue) >= schemaColDA->cols[j]->length) {
                         command->errMsg = strdup("string is too long");
                         command->type = CMD_ERROR;
                     } else {
                         // strdup will choose the 'correct' length - not the length of VARCHAR, leading to garbage values in Page
-                        value->as.strV = strdup(rawValue);
+                        // value->as.strV = strdup(rawValue);
                         value->type = TYPE_VARCHAR;
-                        // values[j].as.strV = calloc(1, VARCHAR);
-                        // strncpy(values[j].as.strV, rawValue, VARCHAR - 1);
+                        value->as.strV = calloc(1, schemaColDA->cols[j]->length);
+                        strncpy(value->as.strV, rawValue, schemaColDA->cols[j]->length - 1);
                     }
                     break;
                 
@@ -454,7 +448,7 @@ bool insertRecord(TableDA* tableDA, Command* command) {
 
     insertRowsIntoPages(table, command, validatedRowDA);
 
-    // free_rowDA(validatedRowDA);
+    free_RowDA(validatedRowDA);
 
     return true;
 }
@@ -538,7 +532,7 @@ bool keepBasedOnWhereClause(Command* command, ColType whereType, Value* rowValue
     return isKeep;
 }
 
-Value* convertStringToValue(Command* command, ColType type, char* rawValue) {
+Value* convertStringToValue(Command* command, ColType type, int length, char* rawValue) {
     Value* value = calloc(1, sizeof(Value));
     switch (type) {
         case TYPE_INT:
@@ -564,7 +558,7 @@ Value* convertStringToValue(Command* command, ColType type, char* rawValue) {
             break;
 
         case TYPE_VARCHAR:
-            if (strlen(rawValue) >= VARCHAR) {
+            if (strlen(rawValue) >= length) {
                 command->errMsg = strdup("string is too long");
                 command->type = CMD_ERROR;
             } else {
@@ -633,12 +627,14 @@ RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
     ColType whereType;
     Operator whereOperator;
     Value* whereValue = NULL;
+    int whereLength;
 
     if (hasWhere) {
         whereIndex = findWhereCol(table, command);
         whereType = table->schema.colDA->cols[whereIndex]->type;
+        whereLength = table->schema.colDA->cols[whereIndex]->length;
         whereOperator = w_clause->operator;
-        whereValue = convertStringToValue(command, whereType, w_clause->value);
+        whereValue = convertStringToValue(command, whereType, whereLength, w_clause->value);
     }
     for (int i = 0; i < table->rowCount; i++) {
 
@@ -716,15 +712,6 @@ bool dropTable(TableDA* tableDA, Command* command) {
     }
 
     if (command->type == CMD_ERROR) return false;
-
-    // TableDA* newTableDA = init_TableDA(4);
-
-    // for (int i = 0; i < tableDA->count; i++) {
-    //     if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {
-    //         continue;
-    //     }
-    //     push_TableDA(newTableDA, tableDA->tables[i]);
-    // }
 
     for (int i = 0; i < tableDA->count; ) {
         if (strcmp(tableDA->tables[i]->name, command->tableName) == 0) {

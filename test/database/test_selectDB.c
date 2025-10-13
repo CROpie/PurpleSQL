@@ -16,7 +16,7 @@ void test_select_all_one_row_one_col(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -56,9 +56,9 @@ void test_select_all_one_row_three_cols(void) {
     Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -102,7 +102,7 @@ void test_select_all_three_rows_one_col(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -161,9 +161,9 @@ void test_select_one_one_row_three_cols(void) {
     Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -185,7 +185,7 @@ void test_select_one_one_row_three_cols(void) {
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = false;
     cmd->as.select->colDA = init_ColDA(4);
-    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED, -1));
 
     // ASSERTIONS
     SelectResponse* selectResponse = selectRecords(tableDA, cmd);
@@ -209,9 +209,9 @@ void test_select_two_random_order_one_row_three_cols(void) {
     Table* table = make_Table("myTable", 3, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + VARCHAR + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -233,8 +233,8 @@ void test_select_two_random_order_one_row_three_cols(void) {
     Command* cmd = makeSelectCommand("myTable");
     cmd->as.select->isSelAll = false;
     cmd->as.select->colDA = init_ColDA(2);
-    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED));
-    push_ColDA(cmd->as.select->colDA, make_Col("id", TYPE_UNDEFINED));
+    push_ColDA(cmd->as.select->colDA, make_Col("username", TYPE_UNDEFINED, -1));
+    push_ColDA(cmd->as.select->colDA, make_Col("id", TYPE_UNDEFINED, -1));
 
     // ASSERTIONS
     SelectResponse* selectResponse = selectRecords(tableDA, cmd);
@@ -258,7 +258,7 @@ void test_select_all_three_rows_one_col_where_col_eq(void) {
     Table* table = make_Table("myTable", 1, 1);
     push_TableDA(tableDA, table);
 
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
