@@ -41,9 +41,9 @@ void test_save_table(void) {
     Table* table = make_Table("unitTestTable", 3, 1);
     push_TableDA(tableDA, table);
     
-    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int)));
-    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1));
-    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool)));
+    push_ColDA(table->schema.colDA, make_Col("id", TYPE_INT, sizeof(int), COL_AUTO_INCREMENT));
+    push_ColDA(table->schema.colDA, make_Col("username", TYPE_VARCHAR, 64 + 1, COL_NONE));
+    push_ColDA(table->schema.colDA, make_Col("isAdmin", TYPE_BOOL, sizeof(bool), COL_NONE));
 
     table->schema.rowSize = sizeof(bool) + sizeof(int) + 65 + sizeof(bool);
     table->schema.rowsPerPage = PAGE_SIZE / table->schema.rowSize;
@@ -59,6 +59,10 @@ void test_save_table(void) {
     int rowCount;
     fread(&rowCount, sizeof(int), 1, fpTable);
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, rowCount, "rowCount");
+
+    int autoIncVal;
+    fread(&autoIncVal, sizeof(int), 1, fpTable);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, autoIncVal, "autoincrement value");
 
     int pageCount;
     fread(&pageCount, sizeof(int), 1, fpTable);
@@ -103,6 +107,7 @@ void test_load_table(void) {
     TEST_ASSERT_EQUAL_INT(3, colDA->count);
     TEST_ASSERT_EQUAL_STRING("id", colDA->cols[0]->name);
     TEST_ASSERT_EQUAL_INT(TYPE_INT, colDA->cols[0]->type);
+    TEST_ASSERT_EQUAL_INT(true, colDA->cols[0]->attr[COL_AUTO_INCREMENT]);
     TEST_ASSERT_EQUAL_STRING("username", colDA->cols[1]->name);
     TEST_ASSERT_EQUAL_INT(TYPE_VARCHAR, colDA->cols[1]->type);
     TEST_ASSERT_EQUAL_STRING("isAdmin", colDA->cols[2]->name);
@@ -120,7 +125,7 @@ void test_save_data(void) {
     Table* table = tableDA->tables[0];
 
     // Create a single row and direct insert into page
-    ValueDA* valueDA = init_ValueDA(4);
+    ValueDA* valueDA = init_ValueDA(2);
     push_ValueDA(valueDA, make_IntValue(47));
     push_ValueDA(valueDA, make_Value("Chris"));
     push_ValueDA(valueDA, make_BoolValue(true));
@@ -142,6 +147,11 @@ void test_save_data(void) {
     int rowCount;
     fread(&rowCount, sizeof(int), 1, fpTable);
     TEST_ASSERT_EQUAL_INT_MESSAGE(1, rowCount, "rowCount");
+
+    int autoIncVal;
+    fread(&autoIncVal, sizeof(int), 1, fpTable);
+    // doesn't make sense to check this, it is modified in a function that isn't going to run
+    // TEST_ASSERT_EQUAL_INT_MESSAGE(1, autoIncVal, "autoincrement value");
 
     int pageCount;
     fread(&pageCount, sizeof(int), 1, fpTable);

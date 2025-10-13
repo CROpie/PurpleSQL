@@ -107,10 +107,7 @@ void createTableAlgo(TokenArray* arr, Command* command) {
                 command->errMsg = strdup("Unknown column attribute entered");
                 return;
             }
-            
-            // depending on attribute, set col->attr[N] to true
-
-            // pushC_ColAttr_DA(col.colAttrDA, getColAttr(parTokens->tokens[i]));
+            col->attr[colAttr] = true;
             i++;
         }
         push_ColDA(cmd->colDA, col);

@@ -167,14 +167,16 @@ Table* make_Table(char* tableName, int colCap, int pageCap) {
     table->rowCount = 0;
     table->schema.colDA = init_ColDA(colCap);
     table->pageDA = init_PageDA(pageCap);
+    table->autoIncValue = 0;
     return table;
 }
 
-Col* make_Col(char* name, ColType type, int length) {
+Col* make_Col(char* name, ColType type, int length, ColAttr singleAttr) {
     Col* col = calloc(1, sizeof(Col));
     col->name = strdup(name);
     col->type = type;
     col->length = length;
+    col->attr[singleAttr] = true;
     return col;
 }
 

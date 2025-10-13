@@ -66,6 +66,7 @@ Table* loadTableMetadata(char* tableName) {
     strcpy(table->name, tableName);
 
     fread(&table->rowCount, sizeof(int), 1, fp);
+    fread(&table->autoIncValue, sizeof(int), 1, fp);
 
     fread(&table->pageDA->count, sizeof(int), 1, fp);
     fread(&table->pageDA->capacity, sizeof(int), 1, fp);
@@ -97,6 +98,7 @@ void saveTableMetadata(Table* table) {
     ColDA* schemaColDA = table->schema.colDA;
 
     fwrite(&table->rowCount, sizeof(int), 1, fp);
+    fwrite(&table->autoIncValue, sizeof(int), 1, fp);
 
     fwrite(&table->pageDA->count, sizeof(int), 1, fp);
     fwrite(&table->pageDA->capacity, sizeof(int), 1, fp);
@@ -105,6 +107,8 @@ void saveTableMetadata(Table* table) {
     fwrite(&table->schema.rowsPerPage, sizeof(int), 1, fp);
 
     fwrite(&schemaColDA->count, sizeof(int), 1, fp);
+
+
 
     for (int i = 0; i < schemaColDA->count; i++) {
         Col* col = schemaColDA->cols[i];

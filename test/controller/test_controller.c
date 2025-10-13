@@ -24,7 +24,7 @@ void test_clean_slate(void) {
 void test_create_table(void) {
     TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
 
-    char createSQL[] = "CREATE TABLE ctrlTable ( id INT, username VARCHAR(64), isAdmin BOOL );";
+    char createSQL[] = "CREATE TABLE ctrlTable ( id INT AUTO_INCREMENT, username VARCHAR(64), isAdmin BOOL );";
     char* input = strdup(createSQL);
 
     char* response = run(tableDA, input, DB_NAME);
@@ -44,7 +44,7 @@ void test_create_table(void) {
 void test_insert_table(void) {
     TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
 
-    char insertSQL[] = "INSERT INTO ctrlTable ( id, username, isAdmin ) VALUES ( 1, 'Chris', true ), ( 2, 'Leah', false );";
+    char insertSQL[] = "INSERT INTO ctrlTable ( username, isAdmin ) VALUES ( 'Chris', true ), ( 'Leah', false );";
     char* input = strdup(insertSQL);
 
     char* response = run(tableDA, input, DB_NAME);

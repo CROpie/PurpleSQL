@@ -214,7 +214,17 @@ bool validateCreate(TableDA* tableDA, Command* command) {
     if (strlen(command->tableName) > MAX_TABLE_NAME) {
         command->errMsg = strdup("table name is too long");
         command->type = CMD_ERROR;
-        return NULL;
+        return false;
+    }
+
+    // Validation: Column attributes
+    for (int i = 0; i < command->as.create->colDA->count; i++) {
+        Col* col = command->as.create->colDA->cols[i];
+        if (col->attr[COL_AUTO_INCREMENT] == true && col->type != TYPE_INT) {
+            command->errMsg = strdup("invalid data type for auto_increment");
+            command->type = CMD_ERROR;
+            return false;
+        }
     }
 
     return true;
@@ -288,11 +298,20 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
 
             int mappedIndex = colMap[j];
 
-            // if value is null, and not AUTO_INCREMENT, throw an error. No nulls allowed at this stage
-            if (mappedIndex == -1) {
-                command->errMsg = strdup("AUTO_INCREMENT hasn't been implemented yet");
+            // if column omitted, and not AUTO_INCREMENT, throw an error. No nulls allowed in this DB
+            if (mappedIndex == -1 && schemaColDA->cols[j]->attr[COL_AUTO_INCREMENT] == false) {
+                command->errMsg = strdup("necessary column from table has been omitted");
                 command->type = CMD_ERROR;
                 return NULL;
+            }
+
+            // if column omitted, and AUTO_INCREMENT, get value from DB and push it
+            if (mappedIndex == -1 && schemaColDA->cols[j]->attr[COL_AUTO_INCREMENT] == true) {
+                Value* value = calloc(1, sizeof(Value));
+                value->as.intV = table->autoIncValue;
+                table->autoIncValue++;
+                push_ValueDA(row->valueDA, value);
+                continue;
             }
 
             char* rawValue = cmdRowDA->rows[i]->valueDA->values[mappedIndex]->as.strV;
@@ -316,6 +335,15 @@ RowDA* typedRowsFromInsertCmd(Table* table, Command* command, int* colMap) {
                     } else {
                         value->type = TYPE_INT;
                         value->as.intV = val;
+                        // a value has been given for an AUTO_INCREMENT column
+                        if (schemaColDA->cols[j]->attr[COL_AUTO_INCREMENT] == true) {
+                            if (val < table->autoIncValue) {
+                                command->errMsg = strdup("value for auto_inc column is lower than current value");
+                                command->type = CMD_ERROR;
+                            } else {
+                                table->autoIncValue = ++val;
+                            }
+                        }
                     }
                     break;
 

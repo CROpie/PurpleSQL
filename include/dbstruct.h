@@ -22,13 +22,15 @@ typedef enum {
     OP_GTE,
 } Operator;
 
+// 0-7 will be used to index the array of bools which make up attr in Col struct
 typedef enum {
-    COL_UNDEFINED,
-    COL_NONE,
-    COL_AUTO_INCREMENT,
-    COL_PRIMARY_KEY,
-    COL_NOT_NULL,
-    COL_UNIQUE
+    COL_NONE = 0,
+    COL_AUTO_INCREMENT = 1,
+    COL_PRIMARY_KEY = 2,
+    COL_FOREIGN_KEY = 3,
+    COL_NOT_NULL = 4,
+    COL_UNIQUE = 5,
+    COL_UNDEFINED = 8,
 } ColAttr;
 
 typedef enum {
@@ -86,6 +88,7 @@ typedef struct {
     PageDA* pageDA;
     int rowCount;
     TableSchema schema;
+    int autoIncValue;
 } Table;
 
 typedef struct {
@@ -229,7 +232,7 @@ void free_SelectResponse(SelectResponse* selectResponse);
 /* MAKE: HELPERS FOR UNIT TESTS */
 Table* make_Table(char* tableName, int colCap, int pageCap);
 Row* make_Row(bool isDeleted, ValueDA* valueDA);
-Col* make_Col(char* name, ColType type, int length);
+Col* make_Col(char* name, ColType type, int length, ColAttr singleAttr);
 
 Value* make_Value(char* strV);
 Value* make_IntValue(int intV);
