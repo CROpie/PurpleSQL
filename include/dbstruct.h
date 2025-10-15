@@ -133,13 +133,20 @@ typedef struct {
     int capacity;
 } RowDA;
 
-// typedef struct {
-//     char** cols;
-//     int count;
-//     int capacity;
-// } ColDA;
-
 /* KEYWORDS */
+
+typedef struct {
+    char* tableName;
+    char* colName;
+} J_Col;
+
+typedef struct {
+    char* tableName;
+    J_Col* colA;
+    J_Col* colB;
+    Operator operator;
+} J_Clause;
+
 typedef struct {
     char* colName;
     Operator operator;
@@ -159,6 +166,7 @@ typedef struct {
     bool isSelAll;
     ColDA* colDA;
     W_Clause* w_clause;
+    J_Clause* j_clause;
 } S_Cmd;
 
 typedef struct {

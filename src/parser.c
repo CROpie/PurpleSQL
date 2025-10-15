@@ -6,6 +6,19 @@
     If it is VARCHAR, extract the value from the token and return it as an int
     -1 for errors
 */
+J_Col* parseTableDotCol(char* token) {
+    char* dot = strchr(token, '.');
+
+    if (!dot) return NULL;
+
+    *dot = '\0';
+
+    J_Col* j_col = calloc(1, sizeof(J_Col));
+    j_col->tableName = strdup(token);
+    j_col->colName = strdup(dot + 1);
+    return j_col;
+}
+
 int determineColLength(ColType type, char* token) {
     int size;
     switch (type) {
@@ -235,12 +248,68 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
 
     i++;
 
-    // No where clause
+    // No clause (join / where)
     if (!arr->tokens[i]) {
         command->as.select->w_clause = NULL;
         return;
     };
 
+    // create JOIN clause
+    if (strncmp(arr->tokens[i], "JOIN", 4) == 0) {
+        i++;
+
+        // validate sufficient tokens for JOIN
+        if (!arr->tokens[i + 4]) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error in JOIN");
+            return;
+        }
+
+        cmd->j_clause = calloc(1, sizeof(J_Clause));
+
+        cmd->j_clause->tableName = strdup(arr->tokens[i]);
+        i++;
+
+        if (strncmp(arr->tokens[i], "ON", 2) != 0) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error");
+            return;
+        }
+        i++;
+
+        cmd->j_clause->colA = parseTableDotCol(arr->tokens[i]);
+        if (!cmd->j_clause->colA) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error: first JOIN column missing dot");
+            return;
+        };
+        i++;
+
+        cmd->j_clause->operator = getOperator(arr->tokens[i]);
+
+        if (cmd->j_clause->operator == OP_UNDEFINED) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error in JOIN operator");
+            return;
+        }
+        i++;
+
+        cmd->j_clause->colB = parseTableDotCol(arr->tokens[i]);
+        if (!cmd->j_clause->colB) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error: second JOIN column missing dot");
+            return;
+        };
+
+        i++;
+        // no WHERE clause after JOIN
+        if (!arr->tokens[i]) {
+            command->as.select->w_clause = NULL;
+            return;
+        };
+    }
+
+    // create WHERE clause
     if (strncmp(arr->tokens[i], "WHERE", 5) != 0) {
         command->type = CMD_ERROR;
         command->errMsg = strdup("Syntax error");

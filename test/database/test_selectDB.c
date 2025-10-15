@@ -308,6 +308,7 @@ void test_select_all_three_rows_one_col_where_col_eq(void) {
 
 int main(void) {
     UNITY_BEGIN();
+    // no clauses
     RUN_TEST(test_select_all_one_row_one_col);
     RUN_TEST(test_select_all_one_row_three_cols);
     RUN_TEST(test_select_all_three_rows_one_col);
@@ -315,5 +316,10 @@ int main(void) {
     RUN_TEST(test_select_one_one_row_three_cols);
     RUN_TEST(test_select_two_random_order_one_row_three_cols);
 
+    // where clause
     RUN_TEST(test_select_all_three_rows_one_col_where_col_eq);
+
+    // join clause
+
+    // join + where clause
 }

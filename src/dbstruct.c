@@ -233,6 +233,8 @@ Command* makeSelectCommand(char* tableName) {
     cmd->tableName = strdup(tableName);
     cmd->as.select = calloc(1, sizeof(S_Cmd));
     cmd->as.select->colDA = NULL;
+    cmd->as.select->w_clause = NULL;
+    cmd->as.select->j_clause = NULL;
     return cmd;
 }
 
