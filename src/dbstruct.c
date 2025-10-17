@@ -147,19 +147,6 @@ void push_PageDA(PageDA* da, Page* page) {
     da->count++;
 }
 
-/* FREE */
-// void free_TableDA(TableDA* da);
-
-// void free_ColDA(ColDA* da);
-
-// void free_RowDA(RowDA* da);
-
-// void free_ValueDA(ValueDA* da);
-
-// void free_PageDA(PageDA* da);
-
-// void freeCommand(Command* cmd);
-
 /* MAKE: HELPERS FOR UNIT TESTS */
 Table* make_Table(char* tableName, int colCap, int pageCap) {
     Table* table = calloc(1, sizeof(Table));
@@ -174,6 +161,7 @@ Table* make_Table(char* tableName, int colCap, int pageCap) {
 Col* make_Col(char* name, ColType type, int length, ColAttr singleAttr) {
     Col* col = calloc(1, sizeof(Col));
     col->name = strdup(name);
+    col->tableName = NULL;
     col->type = type;
     col->length = length;
     col->attr[singleAttr] = true;
@@ -274,6 +262,7 @@ void free_RowDA(RowDA* da) {
 void free_ColDA(ColDA* da) {
     for (int i = 0; i < da->count; i++) {
         free(da->cols[i]->name);
+        // if (da->cols[i]->tableName) free(da->cols[i]->tableName);
         free(da->cols[i]);
     }
     free(da->cols);
@@ -303,7 +292,8 @@ void free_TableDA(TableDA* da) {
 }
 
 void free_W_Clause(W_Clause* w_clause) {
-    free(w_clause->colName);
+    // if (w_clause->col->tableName) free(w_clause->col->tableName);
+    free(w_clause->col->name);
     free(w_clause->value);
     free(w_clause);
 }

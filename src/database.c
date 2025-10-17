@@ -26,58 +26,6 @@ Page* lazyLoadPage(Table* table, int rowIndex) {
     return loadPage(table->name, pageNumber);
 }
 
-// get only a subset of rows from DB
-// this function will not work if there is a WHERE clause
-// because WHERE needs to run after row is deserialized but before columns are filtered
-/*
-Row* deserializeRowFromPageByCol(Table* table, Command* command, int rowIndex, int* colMap) {
-
-    S_Col_DA* colDA = command->as.select->colDA; // shorthand
-
-    Row* row = calloc(1, sizeof(Row));
-    row->values = calloc(colDA->count, sizeof(Value));
-    
-    Page* page = lazyLoadPage(table, rowIndex);
-
-    int rowOffset = rowIndex % table->schema.rowsPerPage;
-    size_t offset = rowOffset * table->schema.rowSize;
-
-    memcpy(&row->isDeleted, &page->data[offset], sizeof(bool));
-    offset += sizeof(bool);
-
-    for (int i = 0; i < table->schema.colCount; i++) {
-
-        int cmdColIndex = colMap[i];
-
-        // even if this particular column hasn't been selected, still need to increase offset by a differing amount
-        bool isInclude = cmdColIndex == -1 ? false : true;
-
-        switch (table->schema.colDefs[i].type) {
-            case TYPE_INT:
-                if (isInclude) {
-                    memcpy(&row->values[cmdColIndex].as.intV, &page->data[offset], sizeof(int));
-                }
-                offset += sizeof(int);
-                break;
-            case TYPE_BOOL:
-                if (isInclude) {
-                    memcpy(&row->values[cmdColIndex].as.boolV, &page->data[offset], sizeof(bool));
-                }
-                offset += sizeof(bool);
-                break;
-            case TYPE_VARCHAR:
-                if (isInclude) {
-                    row->values[cmdColIndex].as.strV = calloc(1, VARCHAR);
-                    memcpy(row->values[cmdColIndex].as.strV, &page->data[offset], VARCHAR);
-                }
-                offset += VARCHAR;
-                break;
-        }
-    }
-    return row;
-}
-*/
-
 // get all rows from DB
 // used if there is a WHERE clause to deal with
 Row* deserializeRowFromPage(Table* table, int rowIndex) {
@@ -98,6 +46,8 @@ Row* deserializeRowFromPage(Table* table, int rowIndex) {
         
         Value* value = calloc(1, sizeof(Value));
         Col* col = schemaColDA->cols[i];
+
+        value->type = col->type;
 
         switch (col->type) {
             case TYPE_INT:
@@ -178,8 +128,6 @@ void deepCopyCols(Table* table, Command* command) {
 
     ColDA* schemaColDA = table->schema.colDA; // shorthand
 
-    // ColDA* schemaColDA = init_ColDA(cmdColDA->count);
-
     for (int i = 0; i < cmdColDA->count; i++) {
         Col* cmdCol = cmdColDA->cols[i];
         Col* schemaCol = calloc(1, sizeof(Col));
@@ -191,6 +139,12 @@ void deepCopyCols(Table* table, Command* command) {
         }
 
         schemaCol->name = strdup(cmdCol->name);
+        if (cmdCol->tableName) {
+            schemaCol->tableName = strdup(cmdCol->tableName);
+        } else {
+            schemaCol->tableName = NULL;
+        }
+
         schemaCol->length = cmdCol->length;
         schemaCol->type = cmdCol->type;
         for (int j = 0; j < 8; j++) {
@@ -482,7 +436,7 @@ bool insertRecord(TableDA* tableDA, Command* command) {
 }
 
 /*
-    SELECT WHERE
+    SELECT JOIN WHERE
 */
 
 bool validateSelect(Table* table, Command* command) {
@@ -493,55 +447,18 @@ bool validateSelect(Table* table, Command* command) {
     return true;
 }
 
-// for when select * is used
-ColDA* copyColDAFromSchema(Table* table) {
-    ColDA* schemaColDA = table->schema.colDA;
-    ColDA* colDA = init_ColDA(schemaColDA->count);
-    for (int i = 0; i < schemaColDA->count; i++) {
-        Col* col = calloc(1, sizeof(Col));
-        col->name = strdup(schemaColDA->cols[i]->name);
-        push_ColDA(colDA, col);
-    }
-    return colDA;
-}
+// update to include table name too
+int findColumnIndexFromSchema(ColDA* schemaColDA, char* colName) {
 
-// cmdToSchemaMap
-// cmd: [ "username" ]
-// schema: [ "id", "username", "isAdmin" ]
-// expected output: [ 1 ]
-int* createCmdToSchemaMap(Table* table, Command* command) {
-    ColDA* cmdColDA = command->as.select->colDA; // shorthand
-    ColDA* schemaColDA = table->schema.colDA;
-
-    // initialize to -1 for testing whether a value exists or not
-    int* colMap = calloc(cmdColDA->count, sizeof(int));
-    for (int i = 0; i < cmdColDA->count; i++) {
-        colMap[i] = -1;
-    }
-
-    for (int i = 0; i < cmdColDA->count; i++) {
-        for (int j = 0; j < schemaColDA->count; j++) {
-            if (!strcmp(cmdColDA->cols[i]->name, schemaColDA->cols[j]->name) == 0) continue;
-            // append type to cmdColDA (for printing JSON)
-            cmdColDA->cols[i]->type = schemaColDA->cols[j]->type;
-            colMap[i] = j;
-        }
-    }
-    return colMap;
-}
-
-int findWhereCol(Table* table, Command* command) {
-    ColDA* cmdColDA = command->as.select->colDA; // shorthand
-    ColDA* schemaColDA = command->as.select->colDA;
     for (int i = 0; i < schemaColDA->count; i++) {
 
-        if (!strcmp(schemaColDA->cols[i]->name, command->as.select->w_clause->colName) == 0) continue;
+        if (!strcmp(schemaColDA->cols[i]->name, colName) == 0) continue;
         return i;
     }
     return -1;
 }
 
-bool keepBasedOnWhereClause(Command* command, ColType whereType, Value* rowValue, Value* whereValue, Operator whereOperator) {
+bool keepBasedOnWhereClause(ColType whereType, Value* rowValue, Value* whereValue, Operator whereOperator) {
     bool isKeep = false;
     switch (whereOperator) {
         case OP_EQ:
@@ -560,7 +477,7 @@ bool keepBasedOnWhereClause(Command* command, ColType whereType, Value* rowValue
     return isKeep;
 }
 
-Value* convertStringToValue(Command* command, ColType type, int length, char* rawValue) {
+Value* convertStringToTypedValue(Command* command, ColType type, int length, char* rawValue) {
     Value* value = calloc(1, sizeof(Value));
     switch (type) {
         case TYPE_INT:
@@ -602,23 +519,21 @@ Value* convertStringToValue(Command* command, ColType type, int length, char* ra
     return value;
 }
 
-Row* filterBasedOnColumns(Table* table, Command* command, Row* row, int* colMap) {
-    ColDA* cmdColDA = command->as.select->colDA;
-    ColDA* schemaColDA = table->schema.colDA;
+Row* filterBasedOnColumns(Row* row, ColDA* selectedColDA) {
 
     Row* filteredRow = calloc(1, sizeof(Row));
-    filteredRow->isDeleted = row->isDeleted;
-    filteredRow->valueDA = init_ValueDA(cmdColDA->count);
 
-    // cols in cmd <= cols in schema, leading to the filter of columns (if requested)
-    for (int i = 0; i < cmdColDA->count; i++) {
+    filteredRow->isDeleted = row->isDeleted;
+    filteredRow->valueDA = init_ValueDA(selectedColDA->count);
+
+    for (int i = 0; i < selectedColDA->count; i++) {
+        Col* col = selectedColDA->cols[i];
 
         Value* value = calloc(1, sizeof(Value));
 
-        int mappedIndex = colMap[i];
-        Value* rowValue = row->valueDA->values[mappedIndex];
+        Value* rowValue = row->valueDA->values[col->schemaIndex];
 
-        switch (schemaColDA->cols[mappedIndex]->type) {
+        switch (col->type) {
             case TYPE_INT:
                 value->as.intV = rowValue->as.intV;
                 break;
@@ -634,57 +549,246 @@ Row* filterBasedOnColumns(Table* table, Command* command, Row* row, int* colMap)
     return filteredRow;
 }
 
-/*
-    get row with all columns
-    if WHERE: decide whether to keep row
-    create a new row consisting of only columns listed in command
-
-    plenty of optimisation possible here, wanted to keep it simple
-        - combine get, filter and WHERE in one operation? (only malloc what needs to be allocated)
-        - deserialize all rows in a single operation rather than 1-by-one?
-            - this means a single large malloc, rather than many small ones
-*/
-RowDA* getRowsFromDB(Table* table, Command* command, int* colMap) {
-
-    W_Clause* w_clause = command->as.select->w_clause; // shorthand
-
-    RowDA* rowsDA = init_RowDA(4);
-
-    bool hasWhere = (w_clause != NULL);
-    int whereIndex = -1;
-    ColType whereType;
-    Operator whereOperator;
-    Value* whereValue = NULL;
-    int whereLength;
-
-    if (hasWhere) {
-        whereIndex = findWhereCol(table, command);
-        whereType = table->schema.colDA->cols[whereIndex]->type;
-        whereLength = table->schema.colDA->cols[whereIndex]->length;
-        whereOperator = w_clause->operator;
-        whereValue = convertStringToValue(command, whereType, whereLength, w_clause->value);
-    }
+RowDA* getAllRowsFromDatabase(Table* table) {
+    RowDA* rowDA = init_RowDA(table->rowCount);
     for (int i = 0; i < table->rowCount; i++) {
-
-        Row* row = deserializeRowFromPage(table, i);
-
-        if (hasWhere) {
-            if (!keepBasedOnWhereClause(command, whereType, row->valueDA->values[whereIndex], whereValue, whereOperator)) {
-                // freeRow
-                continue;
-            };
-        }
-
-        Row* filteredRow = filterBasedOnColumns(table, command, row, colMap);
-
-        // freeRow
-
-        push_RowDA(rowsDA, filteredRow);
+        push_RowDA(rowDA, deserializeRowFromPage(table, i));
     }
-    return rowsDA;
+    return rowDA;
+}
+
+Row* deepCopyRow(Row* row) {
+    Row* copiedRow = calloc(1, sizeof(Row));
+    copiedRow->isDeleted = row->isDeleted;
+
+    copiedRow->valueDA = init_ValueDA(row->valueDA->count);
+
+    for (int i = 0; i < row->valueDA->count; i++) {
+        Value* value = row->valueDA->values[i];
+        Value* copy = calloc(1, sizeof(Value));
+        copy->type = value->type;
+        switch (value->type) {
+            case TYPE_INT:
+                copy->as.intV = value->as.intV;
+                break;
+            case TYPE_VARCHAR:
+                copy->as.strV = strdup(value->as.strV);
+                break;
+            case TYPE_BOOL:
+                copy->as.boolV = value->as.boolV;
+                break;
+        }
+        push_ValueDA(copiedRow->valueDA, copy);
+    }
+    return copiedRow;
+}
+
+Row* createMergedRow(Row* rowOne, Row* rowTwo, int mergedColCount) {
+    Row* mergedRow = calloc(1, sizeof(Row));
+    mergedRow->isDeleted = false;
+
+    mergedRow->valueDA = init_ValueDA(mergedColCount);
+
+    for (int i = 0; i < rowOne->valueDA->count; i++) {
+        Value* value = rowOne->valueDA->values[i];
+        Value* copy = calloc(1, sizeof(Value));
+        copy->type = value->type;
+        switch (value->type) {
+            case TYPE_INT:
+                copy->as.intV = value->as.intV;
+                break;
+            case TYPE_VARCHAR:
+                copy->as.strV = strdup(value->as.strV);
+                break;
+            case TYPE_BOOL:
+                copy->as.boolV = value->as.boolV;
+                break;
+        }
+        push_ValueDA(mergedRow->valueDA, copy);
+    }
+
+    for (int i = 0; i < rowTwo->valueDA->count; i++) {
+        Value* value = rowTwo->valueDA->values[i];
+        Value* copy = calloc(1, sizeof(Value));
+        copy->type = value->type;
+        switch (value->type) {
+            case TYPE_INT:
+                copy->as.intV = value->as.intV;
+                break;
+            case TYPE_VARCHAR:
+                copy->as.strV = strdup(value->as.strV);
+                break;
+            case TYPE_BOOL:
+                copy->as.boolV = value->as.boolV;
+                break;
+        }
+        push_ValueDA(mergedRow->valueDA, copy);
+    }
+    return mergedRow;
+}
+
+RowDA* filterValuesBasedOnColSel(RowDA* rowDA, ColDA* selectedColDA) {
+
+    RowDA* colFilteredRowDA = init_RowDA(rowDA->count);
+    for (int i = 0; i < rowDA->count; i++) {
+        Row* row = filterBasedOnColumns(rowDA->rows[i], selectedColDA);
+        push_RowDA(colFilteredRowDA, row);
+    }
+    free_RowDA(rowDA);
+    return colFilteredRowDA;
+}
+
+// update column to include type, length
+// also with index (from allCols array), which will allow it to work even with JOIN
+void populateJoinOrWhereColumn(Col* col, ColDA* mergedColDA) {
+
+    // need to update findColumnIndexFromSchema to test table name too
+    col->schemaIndex = findColumnIndexFromSchema(mergedColDA, col->name);
+
+    Col* matchingColInSchema = mergedColDA->cols[col->schemaIndex];
+    col->type = matchingColInSchema->type;
+    col->length = matchingColInSchema->length;
+}
+
+RowDA* mergeRows(Table* tableOne, Table* tableTwo, J_Clause* j_clause, ColDA* mergedColDA) {
+
+    RowDA* tableOneRowDA = getAllRowsFromDatabase(tableOne);
+    RowDA* tableTwoRowDA = getAllRowsFromDatabase(tableTwo);
+
+    populateJoinOrWhereColumn(j_clause->colA, mergedColDA);
+    populateJoinOrWhereColumn(j_clause->colB, mergedColDA);
+
+    RowDA* mergedRowDA = init_RowDA(tableOneRowDA->count);
+
+    for (int i = 0; i < tableOneRowDA->count; i++) {
+        Value* valueA = tableOneRowDA->rows[i]->valueDA->values[j_clause->colA->schemaIndex];
+        for (int j = 0; j < tableTwoRowDA->count; j++) {
+            bool isFound = false;
+            
+            Value* valueB = tableTwoRowDA->rows[j]->valueDA->values[j_clause->colB->schemaIndex];
+
+            // assume operator is = for now
+            switch (j_clause->colA->type) {
+
+                case TYPE_INT:
+                    if (valueA->as.intV == valueB->as.intV) {
+                        isFound = true;
+                    }
+                    break;
+            }
+
+            if (isFound) {
+                Row* mergedRow = createMergedRow(tableOneRowDA->rows[i], tableTwoRowDA->rows[j], mergedColDA->count);
+                push_RowDA(mergedRowDA, mergedRow);
+                // skip to next iteration of i
+                j = tableTwoRowDA->count;
+            }
+        }
+    }
+    return mergedRowDA;
+}
+
+ColDA* createMergedSchema(Table* tableOne, Table* tableTwo) {
+
+    ColDA* tableOneColDA = tableOne->schema.colDA;
+    ColDA* tableTwoColDA = tableTwo->schema.colDA;
+
+    ColDA* mergedDA = init_ColDA(tableOneColDA->count + tableTwoColDA->count);
+
+    int index = 0;
+
+    for (int i = 0; i < tableOneColDA->count; i++) {
+        Col* schemaCol = tableOne->schema.colDA->cols[i];
+        Col* col = calloc(1, sizeof(Col));
+        col->tableName = strdup(tableOne->name);
+        col->name = strdup(schemaCol->name);
+        col->length = schemaCol->length;
+        col->type = schemaCol->type;
+        col->schemaIndex = index;
+        index++;
+        push_ColDA(mergedDA, col);
+    }
+
+    for (int i = 0; i < tableTwoColDA->count; i++) {
+        Col* schemaCol = tableTwo->schema.colDA->cols[i];
+        Col* col = calloc(1, sizeof(Col));
+        col->tableName = strdup(tableTwo->name);
+        col->name = strdup(schemaCol->name);
+        col->length = schemaCol->length;
+        col->type = schemaCol->type;
+        col->schemaIndex = index;
+        index++;
+        push_ColDA(mergedDA, col);
+    }
+
+    return mergedDA;
+}
+
+// Create a subset of columns based on the selection present in command
+// it will have: name, tableName, length, type, schemaIndex (which corresponds to position in row for given value)
+ColDA* filterColsBasedOnSel(ColDA* allColDA, Command* command) {
+    ColDA* filteredColDA = init_ColDA(command->as.select->colDA->count);
+
+    for (int i = 0; i < allColDA->count; i++) {
+        Col* schemaCol = allColDA->cols[i];
+
+        for (int j = 0; j < command->as.select->colDA->count; j++) {
+            Col* cmdCol = command->as.select->colDA->cols[j];
+
+            // first check name, and if name matches, check table if present in command
+            if (strcmp(schemaCol->name, cmdCol->name) != 0) continue;
+
+            if (!cmdCol->tableName) {
+                push_ColDA(filteredColDA, schemaCol);
+                continue;
+            }
+
+            if (strcmp(schemaCol->tableName, cmdCol->tableName) == 0) {
+                push_ColDA(filteredColDA, schemaCol);
+            }
+        }
+    }
+    return filteredColDA;
+}
+
+RowDA* filterRowsBasedOnWhere(Command* command, W_Clause* w_clause, RowDA* allRows) {
+
+    Col* w_col = w_clause->col; // shorthand
+
+    Value* typedWhereValue = convertStringToTypedValue(command, w_col->type, w_col->length, w_clause->value);
+
+    RowDA* whereFilteredRowDA = init_RowDA(allRows->count);
+    for (int i = 0; i < allRows->count; i++) {
+        Row* row = allRows->rows[i];
+
+        if (keepBasedOnWhereClause(w_col->type, row->valueDA->values[w_col->schemaIndex], typedWhereValue, w_clause->operator)) {
+            Row* copiedRow = deepCopyRow(row);
+            push_RowDA(whereFilteredRowDA, copiedRow);
+        }
+    }
+    free_RowDA(allRows);
+    return whereFilteredRowDA;
+}
+
+ColDA* generateAllCols(Table* table) {
+    ColDA* allColDA = init_ColDA(table->schema.colDA->count);
+
+    for (int i = 0; i < table->schema.colDA->count; i++) {
+        Col* schemaCol = table->schema.colDA->cols[i];
+        Col* col = calloc(1, sizeof(Col));
+        col->tableName = strdup(table->name);
+        col->name = strdup(schemaCol->name);
+        col->length = schemaCol->length;
+        col->type = schemaCol->type;
+        col->schemaIndex = i;
+        push_ColDA(allColDA, col);
+    }
+
+    return allColDA;
 }
 
 SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
+
     Table* table = findTable(tableDA, command->tableName);
 
     if (!table) {
@@ -693,22 +797,36 @@ SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
         return NULL;
     }
 
-    // populate colDA with all cols * was used
-    if (command->as.select->isSelAll) {
-        command->as.select->colDA = copyColDAFromSchema(table);
+    // These initially will contain every possible column and every possible row (including JOIN: merged cols and rows)
+    // Based on command, they will get filtered down
+    ColDA* allColDA;
+    RowDA* allRowsDA;
+
+    if (command->as.select->j_clause) {
+        Table* tableTwo = findTable(tableDA, command->as.select->j_clause->tableName);
+        allColDA = createMergedSchema(table, tableTwo);
+        allRowsDA = mergeRows(table, tableTwo, command->as.select->j_clause, allColDA);
+    } else {
+        allColDA = generateAllCols(table);
+        allRowsDA = getAllRowsFromDatabase(table);
     }
 
-    if (!validateSelect(table, command)) return NULL;
+    if (command->as.select->w_clause) {
+        populateJoinOrWhereColumn(command->as.select->w_clause->col, allColDA);
+        allRowsDA = filterRowsBasedOnWhere(command, command->as.select->w_clause, allRowsDA);
+    }
 
-    int* colMap = createCmdToSchemaMap(table, command);
+    if (!command->as.select->isSelAll) {
+        // take the complete list of columns, and only keep those requested in command
+        allColDA = filterColsBasedOnSel(allColDA, command);
 
-    RowDA* rowsFromDB = getRowsFromDB(table, command, colMap);
-    
-    free(colMap);
+        // only keep the values from the requested columns
+        allRowsDA = filterValuesBasedOnColSel(allRowsDA, allColDA);
+    }
 
     SelectResponse* selectResponse = calloc(1, sizeof(SelectResponse));
-    selectResponse->colDA = command->as.select->colDA;
-    selectResponse->rowDA = rowsFromDB;
+    selectResponse->colDA = allColDA;
+    selectResponse->rowDA = allRowsDA;
 
     return selectResponse;
 }

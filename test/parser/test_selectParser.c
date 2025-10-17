@@ -71,7 +71,7 @@ void test_cmd_parse_select_all_where_eq(void) {
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
 
     TEST_ASSERT_NOT_NULL(cmd->as.select->w_clause);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->w_clause->colName);
+    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->w_clause->col->name);
     TEST_ASSERT_EQUAL_INT(OP_EQ, cmd->as.select->w_clause->operator);
     TEST_ASSERT_EQUAL_STRING("47", cmd->as.select->w_clause->value);
 
@@ -97,7 +97,7 @@ void test_cmd_parse_select_specific_where_eq(void) {
     TEST_ASSERT_EQUAL_STRING("message", cmd->as.select->colDA->cols[1]->name);
     TEST_ASSERT_EQUAL_STRING("myTable", cmd->tableName);
     TEST_ASSERT_NOT_NULL(cmd->as.select->w_clause);
-    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->w_clause->colName);
+    TEST_ASSERT_EQUAL_STRING("id", cmd->as.select->w_clause->col->name);
     TEST_ASSERT_EQUAL_INT(OP_EQ, cmd->as.select->w_clause->operator);
     TEST_ASSERT_EQUAL_STRING("47", cmd->as.select->w_clause->value);
 
@@ -129,13 +129,13 @@ void test_cmd_parse_select_join(void) {
     TEST_ASSERT_EQUAL_STRING("tableTwo", j_clause->tableName);
     TEST_ASSERT_EQUAL_INT(OP_EQ, j_clause->operator);
 
-    J_Col* colA = j_clause->colA;
+    Col* colA = j_clause->colA;
     TEST_ASSERT_EQUAL_STRING("tableOne", colA->tableName);
-    TEST_ASSERT_EQUAL_STRING("id", colA->colName);
+    TEST_ASSERT_EQUAL_STRING("id", colA->name);
 
-    J_Col* colB = j_clause->colB;
+    Col* colB = j_clause->colB;
     TEST_ASSERT_EQUAL_STRING("tableTwo", colB->tableName);
-    TEST_ASSERT_EQUAL_STRING("id", colB->colName);
+    TEST_ASSERT_EQUAL_STRING("id", colB->name);
 
     freeTokenArray(arr);
     free_Command(cmd);
@@ -180,6 +180,7 @@ void test_cmd_parse_select_join_missing_on(void) {
     free_Command(cmd);
 }
 
+// not an error
 void test_cmd_parse_select_join_missing_dot_tableone(void) {
 
     TokenArray* arr = initTokenArray(12);
@@ -199,6 +200,7 @@ void test_cmd_parse_select_join_missing_dot_tableone(void) {
     free_Command(cmd);
 }
 
+// not an error
 void test_cmd_parse_select_join_missing_dot_tabletwo(void) {
 
     TokenArray* arr = initTokenArray(12);
@@ -255,8 +257,8 @@ int main(void) {
         // unhappy
         RUN_TEST(test_cmd_parse_select_join_not_enough_values);
         RUN_TEST(test_cmd_parse_select_join_missing_on);
-        RUN_TEST(test_cmd_parse_select_join_missing_dot_tableone);
-        RUN_TEST(test_cmd_parse_select_join_missing_dot_tabletwo);
+        // RUN_TEST(test_cmd_parse_select_join_missing_dot_tableone);
+        // RUN_TEST(test_cmd_parse_select_join_missing_dot_tabletwo);
         RUN_TEST(test_cmd_parse_select_join_unknown_operator);
 
     // join + where clause

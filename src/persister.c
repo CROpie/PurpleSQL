@@ -81,6 +81,7 @@ Table* loadTableMetadata(char* tableName) {
     for (int i = 0; i < colCount; i++) {
         Col* col = calloc(1, sizeof(Col));
         col->name = calloc(MAX_COL_NAME, 1);
+        col->tableName = NULL;
         fread(col->name, 1, MAX_COL_NAME, fp);
         fread(&col->type, sizeof(ColType), 1, fp);
         fread(&col->length, sizeof(int), 1, fp);

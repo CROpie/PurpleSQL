@@ -2,23 +2,38 @@
 
 
 /*
+    Split tableName.columnName into parts if present, otherwise just take name
+*/
+Col* parseColumn(char* token) {
+
+    Col* col = calloc(1, sizeof(Col));
+    col->type = CMD_UNDEFINED;
+
+    char* dot = strchr(token, '.');
+
+    if (dot) {
+        *dot = '\0';
+        col->tableName = strdup(token);
+        col->name = strdup(dot + 1);
+    } else {
+        col->name = strdup(token);
+        col->tableName = NULL;
+    }
+
+    return col;
+}
+
+    char* name;
+    ColType type;
+    bool attr[8];
+    int length;
+    char* tableName;
+
+/*
     If the type has a standard length, return that
     If it is VARCHAR, extract the value from the token and return it as an int
     -1 for errors
 */
-J_Col* parseTableDotCol(char* token) {
-    char* dot = strchr(token, '.');
-
-    if (!dot) return NULL;
-
-    *dot = '\0';
-
-    J_Col* j_col = calloc(1, sizeof(J_Col));
-    j_col->tableName = strdup(token);
-    j_col->colName = strdup(dot + 1);
-    return j_col;
-}
-
 int determineColLength(ColType type, char* token) {
     int size;
     switch (type) {
@@ -68,6 +83,7 @@ void createTableAlgo(TokenArray* arr, Command* command) {
         Col* col = calloc(1, sizeof(Col));
 
         col->name = strdup(parTokens->tokens[i]);
+        col->tableName = NULL;
         i++;
 
         if (!parTokens->tokens[i]) {
@@ -199,8 +215,10 @@ void insertIntoAlgo(TokenArray* arr, Command* command) {
 }
 
 void selectWhereAlgo(TokenArray* arr, Command* command) {
-    S_Cmd* cmd = malloc(sizeof(S_Cmd));
+    S_Cmd* cmd = calloc(1, sizeof(S_Cmd));
     command->as.select = cmd;
+    cmd->w_clause = NULL;
+    cmd->j_clause = NULL;
 
     if (!arr->tokens[1]) {
         command->type = CMD_ERROR;
@@ -224,8 +242,7 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
                 i++;
                 continue;
             }
-            Col* col = calloc(1, sizeof(Col));
-            col->name = strdup(arr->tokens[i]);
+            Col* col = parseColumn(arr->tokens[i]);
             push_ColDA(cmd->colDA, col);
             i++;
         }
@@ -277,12 +294,12 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
         }
         i++;
 
-        cmd->j_clause->colA = parseTableDotCol(arr->tokens[i]);
-        if (!cmd->j_clause->colA) {
-            command->type = CMD_ERROR;
-            command->errMsg = strdup("Syntax error: first JOIN column missing dot");
-            return;
-        };
+        cmd->j_clause->colA = parseColumn(arr->tokens[i]);
+        // if (!cmd->j_clause->colA) {
+        //     command->type = CMD_ERROR;
+        //     command->errMsg = strdup("Syntax error: first JOIN column missing dot");
+        //     return;
+        // };
         i++;
 
         cmd->j_clause->operator = getOperator(arr->tokens[i]);
@@ -294,17 +311,17 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
         }
         i++;
 
-        cmd->j_clause->colB = parseTableDotCol(arr->tokens[i]);
-        if (!cmd->j_clause->colB) {
-            command->type = CMD_ERROR;
-            command->errMsg = strdup("Syntax error: second JOIN column missing dot");
-            return;
-        };
+        cmd->j_clause->colB = parseColumn(arr->tokens[i]);
+        // if (!cmd->j_clause->colB) {
+        //     command->type = CMD_ERROR;
+        //     command->errMsg = strdup("Syntax error: second JOIN column missing dot");
+        //     return;
+        // };
 
         i++;
         // no WHERE clause after JOIN
         if (!arr->tokens[i]) {
-            command->as.select->w_clause = NULL;
+            // command->as.select->w_clause = NULL;
             return;
         };
     }
@@ -337,7 +354,7 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
 
     cmd->w_clause = calloc(1, sizeof(W_Clause));
 
-    cmd->w_clause->colName = strdup(arr->tokens[i]);
+    cmd->w_clause->col = parseColumn(arr->tokens[i]);
     cmd->w_clause->operator = getOperator(arr->tokens[i + 1]);
     cmd->w_clause->value = strdup(arr->tokens[i + 2]);
 }
