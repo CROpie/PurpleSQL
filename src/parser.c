@@ -2,6 +2,34 @@
 
 
 /*
+    Split tableName.columnName into parts if present, otherwise just take name
+*/
+Col* parseColumn(char* token) {
+
+    Col* col = calloc(1, sizeof(Col));
+    col->type = CMD_UNDEFINED;
+
+    char* dot = strchr(token, '.');
+
+    if (dot) {
+        *dot = '\0';
+        col->tableName = strdup(token);
+        col->name = strdup(dot + 1);
+    } else {
+        col->name = strdup(token);
+        col->tableName = NULL;
+    }
+
+    return col;
+}
+
+    char* name;
+    ColType type;
+    bool attr[8];
+    int length;
+    char* tableName;
+
+/*
     If the type has a standard length, return that
     If it is VARCHAR, extract the value from the token and return it as an int
     -1 for errors
@@ -55,6 +83,7 @@ void createTableAlgo(TokenArray* arr, Command* command) {
         Col* col = calloc(1, sizeof(Col));
 
         col->name = strdup(parTokens->tokens[i]);
+        col->tableName = NULL;
         i++;
 
         if (!parTokens->tokens[i]) {
@@ -186,8 +215,10 @@ void insertIntoAlgo(TokenArray* arr, Command* command) {
 }
 
 void selectWhereAlgo(TokenArray* arr, Command* command) {
-    S_Cmd* cmd = malloc(sizeof(S_Cmd));
+    S_Cmd* cmd = calloc(1, sizeof(S_Cmd));
     command->as.select = cmd;
+    cmd->w_clause = NULL;
+    cmd->j_clause = NULL;
 
     if (!arr->tokens[1]) {
         command->type = CMD_ERROR;
@@ -211,8 +242,7 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
                 i++;
                 continue;
             }
-            Col* col = calloc(1, sizeof(Col));
-            col->name = strdup(arr->tokens[i]);
+            Col* col = parseColumn(arr->tokens[i]);
             push_ColDA(cmd->colDA, col);
             i++;
         }
@@ -235,12 +265,68 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
 
     i++;
 
-    // No where clause
+    // No clause (join / where)
     if (!arr->tokens[i]) {
         command->as.select->w_clause = NULL;
         return;
     };
 
+    // create JOIN clause
+    if (strncmp(arr->tokens[i], "JOIN", 4) == 0) {
+        i++;
+
+        // validate sufficient tokens for JOIN
+        if (!arr->tokens[i + 4]) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error in JOIN");
+            return;
+        }
+
+        cmd->j_clause = calloc(1, sizeof(J_Clause));
+
+        cmd->j_clause->tableName = strdup(arr->tokens[i]);
+        i++;
+
+        if (strncmp(arr->tokens[i], "ON", 2) != 0) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error");
+            return;
+        }
+        i++;
+
+        cmd->j_clause->colA = parseColumn(arr->tokens[i]);
+        // if (!cmd->j_clause->colA) {
+        //     command->type = CMD_ERROR;
+        //     command->errMsg = strdup("Syntax error: first JOIN column missing dot");
+        //     return;
+        // };
+        i++;
+
+        cmd->j_clause->operator = getOperator(arr->tokens[i]);
+
+        if (cmd->j_clause->operator == OP_UNDEFINED) {
+            command->type = CMD_ERROR;
+            command->errMsg = strdup("Syntax error in JOIN operator");
+            return;
+        }
+        i++;
+
+        cmd->j_clause->colB = parseColumn(arr->tokens[i]);
+        // if (!cmd->j_clause->colB) {
+        //     command->type = CMD_ERROR;
+        //     command->errMsg = strdup("Syntax error: second JOIN column missing dot");
+        //     return;
+        // };
+
+        i++;
+        // no WHERE clause after JOIN
+        if (!arr->tokens[i]) {
+            // command->as.select->w_clause = NULL;
+            return;
+        };
+    }
+
+    // create WHERE clause
     if (strncmp(arr->tokens[i], "WHERE", 5) != 0) {
         command->type = CMD_ERROR;
         command->errMsg = strdup("Syntax error");
@@ -268,7 +354,7 @@ void selectWhereAlgo(TokenArray* arr, Command* command) {
 
     cmd->w_clause = calloc(1, sizeof(W_Clause));
 
-    cmd->w_clause->colName = strdup(arr->tokens[i]);
+    cmd->w_clause->col = parseColumn(arr->tokens[i]);
     cmd->w_clause->operator = getOperator(arr->tokens[i + 1]);
     cmd->w_clause->value = strdup(arr->tokens[i + 2]);
 }

@@ -64,11 +64,14 @@ typedef struct {
 
 /* TABLE / SCHEMA */
 
+// including tableName since table.col is valid (and necessary in JOIN)
 typedef struct {
     char* name;
     ColType type;
     bool attr[8];
     int length;
+    char* tableName;
+    int schemaIndex;
 } Col;
 
 typedef struct {
@@ -133,15 +136,17 @@ typedef struct {
     int capacity;
 } RowDA;
 
-// typedef struct {
-//     char** cols;
-//     int count;
-//     int capacity;
-// } ColDA;
-
 /* KEYWORDS */
+
 typedef struct {
-    char* colName;
+    char* tableName;
+    Col* colA;
+    Col* colB;
+    Operator operator;
+} J_Clause;
+
+typedef struct {
+    Col* col;
     Operator operator;
     char* value;
 } W_Clause;
@@ -159,6 +164,7 @@ typedef struct {
     bool isSelAll;
     ColDA* colDA;
     W_Clause* w_clause;
+    J_Clause* j_clause;
 } S_Cmd;
 
 typedef struct {

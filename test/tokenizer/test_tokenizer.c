@@ -412,6 +412,29 @@ void test_tokenize_where_nowhitespace(void) {
     freeTokenArray(arr);
 }
 
+void test_tokenize_join_nowhitespace(void) {
+    char sql[] = "SELECT * FROM tableOne JOIN tableTwo ON tableOne.id=tableTwo.id;";
+
+    char* input = strdup(sql);
+
+    TokenArray* arr = tokenize(sql);
+
+    TEST_ASSERT_EQUAL_STRING("SELECT", arr->tokens[0]);
+    TEST_ASSERT_EQUAL_STRING("*", arr->tokens[1]);
+    TEST_ASSERT_EQUAL_STRING("FROM", arr->tokens[2]);
+    TEST_ASSERT_EQUAL_STRING("tableOne", arr->tokens[3]);
+    TEST_ASSERT_EQUAL_STRING("JOIN", arr->tokens[4]);
+    TEST_ASSERT_EQUAL_STRING("tableTwo", arr->tokens[5]);
+    TEST_ASSERT_EQUAL_STRING("ON", arr->tokens[6]);
+    TEST_ASSERT_EQUAL_STRING("tableOne.id", arr->tokens[7]);
+    TEST_ASSERT_EQUAL_STRING("=", arr->tokens[8]);
+    TEST_ASSERT_EQUAL_STRING("tableTwo.id", arr->tokens[9]);
+    TEST_ASSERT_EQUAL_INT(10, arr->tokenCount);
+
+    free(input);
+    freeTokenArray(arr);
+}
+
 void test_tokenize_parens_createcols(void) {
     char sql[] = "id INT AUTO, message VARCHAR(255), isDeleted BOOL";
 
@@ -468,6 +491,8 @@ void test_tokenize_parens_insertrows(void) {
     freeTokenArray(arr);
 }
 
+
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_trimWhitespace_spaces);
@@ -507,6 +532,8 @@ int main(void) {
 
     RUN_TEST(test_tokenize_where_whitespace);
     RUN_TEST(test_tokenize_where_nowhitespace);
+
+    RUN_TEST(test_tokenize_join_nowhitespace);
 
     RUN_TEST(test_tokenize_parens_createcols);
     RUN_TEST(test_tokenize_parens_insertcols);

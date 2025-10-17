@@ -72,6 +72,10 @@ test-c-parser-debug:
 	@echo "Running test: Create Parser"
 	@gdb -tui ./build/parser/test_createParser.out
 
+test-s-parser-debug:
+	@echo "Running test: Select Parser"
+	@gdb -tui ./build/parser/test_selectParser.out
+
 test-persist:
 	@echo "Running test: Persist"
 	@./build/persister/test_persist.out
