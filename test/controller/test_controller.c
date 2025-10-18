@@ -31,8 +31,6 @@ void test_create_table(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     Table* table = findTable(tableDA, "ctrlTable");
 
     TEST_ASSERT_EQUAL_INT(0, table->rowCount);
@@ -51,8 +49,6 @@ void test_insert_table(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     Table* table = findTable(tableDA, "ctrlTable");
 
     TEST_ASSERT_EQUAL_INT(2, table->rowCount);
@@ -70,8 +66,6 @@ void test_select_table(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     free(input);
     free(response);
     free(tableDA);
@@ -84,8 +78,6 @@ void test_create_second_table(void) {
     char* input = strdup(createSQL);
 
     char* response = run(tableDA, input, DB_NAME);
-
-    printf("response: %s\n", response);
 
     Table* table = findTable(tableDA, "joinTable");
 
@@ -105,8 +97,6 @@ void test_insert_second_table(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     Table* table = findTable(tableDA, "joinTable");
 
     TEST_ASSERT_EQUAL_INT(2, table->rowCount);
@@ -124,8 +114,6 @@ void test_select_join_tables(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     free(input);
     free(response);
     free(tableDA);
@@ -139,8 +127,6 @@ void test_select_join_where_tables(void) {
 
     char* response = run(tableDA, input, DB_NAME);
 
-    printf("response: %s\n", response);
-
     free(input);
     free(response);
     free(tableDA);
@@ -153,8 +139,6 @@ void test_select_join_where_cols_tables(void) {
     char* input = strdup(insertSQL);
 
     char* response = run(tableDA, input, DB_NAME);
-
-    printf("response: %s\n", response);
 
     free(input);
     free(response);

@@ -9,19 +9,20 @@ response = {
 
 */
 
-char* dataResponse(char* message, char* data) {
+char* dataResponse(char* message, char* data, double elapsed) {
     char* buffer = calloc(MAX_JSON_OUTPUT, 1);
-    snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s\",\"data\":%s}", message, data);
+    snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s in %.4f ms\",\"data\":%s}", message, elapsed, data);
     return buffer;
 }
 
-char* messageResponse(char* message, char* string) {
+char* messageResponse(char* message, char* string, double elapsed) {
     char* buffer = calloc(MAX_JSON_OUTPUT, 1);
 
     if (string) {
-        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s: %s\"}", message, string);
+        // include error message
+        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s: %s (%.4f ms)\"}", message, string, elapsed);
     } else {
-        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s\"}", message);
+        snprintf(buffer, MAX_JSON_OUTPUT, "{\"message\":\"%s in %.4f ms\"}", message, elapsed);
     }
     return buffer;
 }
