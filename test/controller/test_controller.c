@@ -7,13 +7,33 @@
 
 #define DB_NAME "ctrlTest"
 
+void assert_json(char* json, char* key, char* value) {
+    char pattern[256] = {0};
+    int n= snprintf(pattern, sizeof(pattern), "\"%s\":%s", key, value);
+    TEST_ASSERT_TRUE_MESSAGE(n < sizeof(pattern), "pattern overflow");
+    TEST_ASSERT_TRUE_MESSAGE(strstr(json, pattern) != NULL, pattern);
+}
+
+void assert_false_json(char* json, char* key, char* value) {
+    char pattern[256] = {0};
+    int n= snprintf(pattern, sizeof(pattern), "\"%s\":%s", key, value);
+    TEST_ASSERT_TRUE_MESSAGE(n < sizeof(pattern), "pattern overflow");
+    TEST_ASSERT_FALSE_MESSAGE(strstr(json, pattern) != NULL, pattern);
+}
+
 TableDA* tableDA;
+char* input;
+char* response;
 
 void setUp(void) {
     
 }
 
-void tearDown(void) {}
+void tearDown(void) {
+    free(input);
+    free(response);
+    free(tableDA);
+}
 
 void test_clean_slate(void) {
     remove("data/ctrlTable/ctrlTable.db");
@@ -24,134 +44,135 @@ void test_clean_slate(void) {
 }
 
 void test_create_table(void) {
-    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char createSQL[] = "CREATE TABLE ctrlTable ( id INT AUTO_INCREMENT, username VARCHAR(64), isAdmin BOOL );";
-    char* input = strdup(createSQL);
+    input = strdup(createSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
     Table* table = findTable(tableDA, "ctrlTable");
 
     TEST_ASSERT_EQUAL_INT(0, table->rowCount);
     TEST_ASSERT_EQUAL_INT(3, table->schema.colDA->count);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Table creation successful");
 }
 
 void test_insert_table(void) {
-    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "INSERT INTO ctrlTable ( username, isAdmin ) VALUES ( 'Peanut', true ), ( 'Bunny', false );";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
     Table* table = findTable(tableDA, "ctrlTable");
 
     TEST_ASSERT_EQUAL_INT(2, table->rowCount);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Record insertion successful");
 }
 
 void test_select_table(void) {
-    TableDA* tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "SELECT * FROM ctrlTable;";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Data retrieved successfully");
+    assert_json(response, "id", "0");
+    assert_json(response, "username", "\"Peanut\"");
+    assert_json(response, "isAdmin", "1");
 }
 
 void test_create_second_table(void) {
-    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char createSQL[] = "CREATE TABLE joinTable ( id INT AUTO_INCREMENT, firstname VARCHAR(64), surname VARCHAR(64) );";
-    char* input = strdup(createSQL);
+    input = strdup(createSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
     Table* table = findTable(tableDA, "joinTable");
 
     TEST_ASSERT_EQUAL_INT(0, table->rowCount);
     TEST_ASSERT_EQUAL_INT(3, table->schema.colDA->count);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Table creation successful");
+
 }
 
 void test_insert_second_table(void) {
-    TableDA* tableDA = tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "INSERT INTO joinTable ( firstname, surname ) VALUES ( 'Chris', 'Opie' ), ( 'Leah', 'Chen' );";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
     Table* table = findTable(tableDA, "joinTable");
 
     TEST_ASSERT_EQUAL_INT(2, table->rowCount);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Record insertion successful");
 }
 
 void test_select_join_tables(void) {
-    TableDA* tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "SELECT * FROM ctrlTable JOIN joinTable ON ctrlTable.id = joinTable.id;";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Data retrieved successfully");
+    assert_json(response, "id", "0");
+    assert_json(response, "username", "\"Peanut\"");
+    assert_json(response, "isAdmin", "1");
+    assert_json(response, "firstname", "\"Chris\"");
+    assert_json(response, "surname", "\"Opie\"");
 }
 
 void test_select_join_where_tables(void) {
-    TableDA* tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "SELECT * FROM ctrlTable JOIN joinTable ON ctrlTable.id = joinTable.id WHERE ctrlTable.id = 1;";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Data retrieved successfully");
+    assert_false_json(response, "id", "0");
+    assert_json(response, "id", "1");
+
+    assert_false_json(response, "username", "\"Peanut\"");
+    assert_json(response, "username", "\"Bunny\"");
 }
 
 void test_select_join_where_cols_tables(void) {
-    TableDA* tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "SELECT joinTable.firstname, ctrlTable.isAdmin FROM ctrlTable JOIN joinTable ON ctrlTable.id = joinTable.id WHERE ctrlTable.id = 1;";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
-    free(input);
-    free(response);
-    free(tableDA);
+    assert_json(response, "message", "\"Data retrieved successfully");
+
+    assert_false_json(response, "username", "\"Bunny\"");
+    assert_json(response, "firstname", "\"Leah\"");
 }
 
 void test_drop_table(void) {
-    TableDA* tableDA = loadDatabase(DB_NAME);
+    tableDA = loadDatabase(DB_NAME);
 
     char insertSQL[] = "DROP TABLE ctrlTable;";
-    char* input = strdup(insertSQL);
+    input = strdup(insertSQL);
 
-    char* response = run(tableDA, input, DB_NAME);
+    response = run(tableDA, input, DB_NAME);
 
     Table* table = findTable(tableDA, "ctrlTable");
 
@@ -162,6 +183,8 @@ void test_drop_table(void) {
     
     FILE* fpData = fopen("data/ctrlTable/ctrlTable.db", "r");
     TEST_ASSERT_NULL_MESSAGE(fpData, "attempt load table data");
+
+    assert_json(response, "message", "\"Table deleted successfully");
 }
 
 

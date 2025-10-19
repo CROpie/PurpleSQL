@@ -439,20 +439,21 @@ bool insertRecord(TableDA* tableDA, Command* command) {
     SELECT JOIN WHERE
 */
 
-bool validateSelect(Table* table, Command* command) {
-    // validate all columns in command exist in table schema
-
-    // validate no column duplicates
-
-    return true;
-}
-
 // update to include table name too
-int findColumnIndexFromSchema(ColDA* schemaColDA, char* colName) {
+int findColumnIndexFromSchema(ColDA* schemaColDA, Col* col, bool compareTable) {
 
     for (int i = 0; i < schemaColDA->count; i++) {
 
-        if (!strcmp(schemaColDA->cols[i]->name, colName) == 0) continue;
+        if (!strcmp(schemaColDA->cols[i]->name, col->name) == 0) continue;
+
+        /*
+            compareTable is false when testing JOIN columns against the original table schema
+            col->tableName is false when a table name was not supplied in the command (in the form of table1.col)
+            It is not necessary to include a tableName unless joining columns in different tables that have the same name
+        */
+        if (compareTable && col->tableName) {
+            if (!strcmp(schemaColDA->cols[i]->tableName, col->tableName) == 0) continue;
+        }
         return i;
     }
     return -1;
@@ -486,6 +487,7 @@ Value* convertStringToTypedValue(Command* command, ColType type, int length, cha
             if (*endptr != '\0') {
                 command->errMsg = strdup("int column has non-int value");
                 command->type = CMD_ERROR;
+                return NULL;
             } else {
                 value->as.intV = val;
             }
@@ -499,6 +501,7 @@ Value* convertStringToTypedValue(Command* command, ColType type, int length, cha
             } else {
                 command->errMsg = strdup("bool column has non-bool value");
                 command->type = CMD_ERROR;
+                return NULL;
             }
             break;
 
@@ -506,6 +509,7 @@ Value* convertStringToTypedValue(Command* command, ColType type, int length, cha
             if (strlen(rawValue) >= length) {
                 command->errMsg = strdup("string is too long");
                 command->type = CMD_ERROR;
+                return NULL;
             } else {
                 value->as.strV = strdup(rawValue);
             }
@@ -642,8 +646,7 @@ RowDA* filterValuesBasedOnColSel(RowDA* rowDA, ColDA* selectedColDA) {
 // also with index (from allCols array), which will allow it to work even with JOIN
 void populateJoinOrWhereColumn(Col* col, ColDA* mergedColDA) {
 
-    // need to update findColumnIndexFromSchema to test table name too
-    col->schemaIndex = findColumnIndexFromSchema(mergedColDA, col->name);
+    col->schemaIndex = findColumnIndexFromSchema(mergedColDA, col, true);
 
     Col* matchingColInSchema = mergedColDA->cols[col->schemaIndex];
     col->type = matchingColInSchema->type;
@@ -658,14 +661,30 @@ RowDA* mergeRows(Table* tableOne, Table* tableTwo, J_Clause* j_clause, ColDA* me
     populateJoinOrWhereColumn(j_clause->colA, mergedColDA);
     populateJoinOrWhereColumn(j_clause->colB, mergedColDA);
 
+    /*
+        In order to form a combined row, need to determine the column index of j_clause cols in their _original_ schema
+        Original schema doesn't include tableName so instructing this function to not check for tablename
+    */
+
+    int colAIndexInTable1 = findColumnIndexFromSchema(tableOne->schema.colDA, j_clause->colA, false);
+    int colBIndexInTable2 = findColumnIndexFromSchema(tableTwo->schema.colDA, j_clause->colB, false);
+
     RowDA* mergedRowDA = init_RowDA(tableOneRowDA->count);
 
+    /*
+        Iterate through all rows in table 1
+            Find the value of j_clause column(A)
+            Iterate through all rows in table 2
+                Find the value of j_clause column(B)
+                Compare A with B
+                If match: create a row
+    */
     for (int i = 0; i < tableOneRowDA->count; i++) {
-        Value* valueA = tableOneRowDA->rows[i]->valueDA->values[j_clause->colA->schemaIndex];
+        Value* valueA = tableOneRowDA->rows[i]->valueDA->values[colAIndexInTable1];
         for (int j = 0; j < tableTwoRowDA->count; j++) {
             bool isFound = false;
             
-            Value* valueB = tableTwoRowDA->rows[j]->valueDA->values[j_clause->colB->schemaIndex];
+            Value* valueB = tableTwoRowDA->rows[j]->valueDA->values[colBIndexInTable2];
 
             // assume operator is = for now
             switch (j_clause->colA->type) {
@@ -757,6 +776,8 @@ RowDA* filterRowsBasedOnWhere(Command* command, W_Clause* w_clause, RowDA* allRo
 
     Value* typedWhereValue = convertStringToTypedValue(command, w_col->type, w_col->length, w_clause->value);
 
+    if (!typedWhereValue) return NULL;
+
     RowDA* whereFilteredRowDA = init_RowDA(allRows->count);
     for (int i = 0; i < allRows->count; i++) {
         Row* row = allRows->rows[i];
@@ -787,15 +808,190 @@ ColDA* generateAllCols(Table* table) {
     return allColDA;
 }
 
-SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
+bool validateJoin(ColDA* mergedColDA, Command* command, Table* tableOne, Table* tableTwo) {
+    int indexColA = findColumnIndexFromSchema(mergedColDA, command->as.select->j_clause->colA, true);
+    int indexColB = findColumnIndexFromSchema(mergedColDA, command->as.select->j_clause->colB, true);
 
+    if (indexColA == -1 || indexColB == -1) {
+        command->errMsg = strdup("column not found");
+        command->type = CMD_ERROR;
+        return false;
+    }
+
+    if (mergedColDA->cols[indexColA]->type != mergedColDA->cols[indexColB]->type) {
+        command->errMsg = strdup("type mismatch between columns to join");
+        command->type = CMD_ERROR;
+        return false;
+    }
+
+    // column is in all three of: cmd, table1 schema, table2 schema, _and_ table name is not specified
+
+    if (!command->as.select->isSelAll) {
+        for (int i = 0; i < command->as.select->colDA->count; i++) {
+            Col* cmdCol = command->as.select->colDA->cols[i];
+            if (cmdCol->tableName) continue;
+
+            for (int j = 0; j < tableOne->schema.colDA->count; j++) {
+                Col* table1Col = tableOne->schema.colDA->cols[j];
+
+                if (strcmp(cmdCol->name, table1Col->name) != 0) continue;
+
+                for (int k = 0; k < tableTwo->schema.colDA->count; k++) {
+                    Col* table2Col = tableTwo->schema.colDA->cols[k];
+
+                    if (strcmp(cmdCol->name, table2Col->name) != 0) continue;
+
+                    command->errMsg = strdup("selected column exists in multiple tables but table not specified");
+                    command->type = CMD_ERROR;
+                    return false;
+                }
+            }
+        }
+    }
+
+    // column is in all three of: where_clause, table1 schema, table2 schema, _and_ table name is not specified in where clause
+    if (command->as.select->w_clause) {
+
+        Col* whereCol = command->as.select->w_clause->col;
+
+        for (int i = 0; i < tableOne->schema.colDA->count; i++) {
+            Col* table1Col = tableOne->schema.colDA->cols[i];
+
+            if (strcmp(whereCol->name, table1Col->name) != 0) continue;
+
+            for (int j = 0; j < tableTwo->schema.colDA->count; j++) {
+                Col* table2Col = tableTwo->schema.colDA->cols[j];
+
+                if (strcmp(whereCol->name, table2Col->name) != 0) continue;
+
+                if (!whereCol->tableName) {
+                    command->errMsg = strdup("where column exists in multiple tables but table not specified");
+                    command->type = CMD_ERROR;
+                    return false;
+                }
+            }
+        }
+        
+    }
+
+    return true;
+}
+
+bool validateSelect(TableDA* tableDA, Command* command) {
+
+    // validate first table exists in database
     Table* table = findTable(tableDA, command->tableName);
+    
+    Table* joinTable;
 
     if (!table) {
         command->errMsg = strdup("table not found");
         command->type = CMD_ERROR;
-        return NULL;
+        return false;
     }
+    S_Cmd* s_cmd = command->as.select;
+
+    ColDA* schemaColDA = table->schema.colDA;
+    ColDA* cmdColDA = s_cmd->colDA;
+
+    if (s_cmd->j_clause) {
+        joinTable = findTable(tableDA, s_cmd->j_clause->tableName);
+
+        if (!joinTable) {
+            command->errMsg = strdup("table to join with not found");
+            command->type = CMD_ERROR;
+            return NULL;
+        }
+
+        schemaColDA = createMergedSchema(table, joinTable);
+
+        if (!validateJoin(schemaColDA, command, table, joinTable)) return NULL;
+    }
+
+    if (!s_cmd->isSelAll) {
+
+        // validate all columns in command exist in table schema
+        for (int i = 0; i < cmdColDA->count; i++) {
+
+            bool isFound = false;
+            for (int j = 0; j < schemaColDA->count; j++) {
+
+                // match found, if j_clause check table too
+                if (strcmp(cmdColDA->cols[i]->name, schemaColDA->cols[j]->name) == 0) {
+
+                    // same name but different table: not a match
+                    if (command->as.select->j_clause) {
+
+                        if (cmdColDA->cols[i]->tableName) {
+                            if (strcmp(cmdColDA->cols[i]->tableName, schemaColDA->cols[j]->tableName) != 0) continue;
+                        }
+                    }
+
+                    isFound = true;
+                    
+                }
+            }
+
+            if (!isFound) {
+                command->errMsg = strdup("column not found");
+                command->type = CMD_ERROR;
+                return false;
+            }
+        }
+
+        // validate no column duplicates
+        for (int i = 0; i < cmdColDA->count; i++) {
+            bool isDupe = false;
+            for (int j = i + 1; j < cmdColDA->count; j++) {
+                if (strcmp(cmdColDA->cols[i]->name, cmdColDA->cols[j]->name) == 0) isDupe = true;
+            }
+
+            if (isDupe) {
+                command->errMsg = strdup("column requested more than once");
+                command->type = CMD_ERROR;
+                return false;
+            }
+        }
+    }
+
+    // (For JOIN, this will search the combined schema)
+    if (s_cmd->w_clause) {
+
+
+
+        bool isFound = false;
+
+        for (int i = 0; i < schemaColDA->count; i++) {
+
+            if (strcmp(schemaColDA->cols[i]->name, s_cmd->w_clause->col->name) == 0) {
+
+                // if where column has a table specified, check that the found column comes from that table
+                if (s_cmd->w_clause->col->tableName) {
+                    if (strcmp(schemaColDA->cols[i]->tableName, s_cmd->w_clause->col->tableName) == 0) {
+                        isFound = true;
+                    }
+                } else {
+                    isFound = true;
+                }
+            }
+        }
+        if (!isFound) {
+            command->errMsg = strdup("column specified in where clause not found");
+            command->type = CMD_ERROR;
+            return false;
+        }
+    }
+
+    return true;
+}
+
+SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
+
+
+    /* Perform as much validation as possible before reading database */
+    if (!validateSelect(tableDA, command)) return NULL;
+
+    Table* table = findTable(tableDA, command->tableName);
 
     // These initially will contain every possible column and every possible row (including JOIN: merged cols and rows)
     // Based on command, they will get filtered down
@@ -815,6 +1011,10 @@ SelectResponse* selectRecords(TableDA* tableDA, Command* command) {
         populateJoinOrWhereColumn(command->as.select->w_clause->col, allColDA);
         allRowsDA = filterRowsBasedOnWhere(command, command->as.select->w_clause, allRowsDA);
     }
+
+    // error in one of the above functions
+    // command will already be populated with the error and message
+    if (!allRowsDA) return NULL;
 
     if (!command->as.select->isSelAll) {
         // take the complete list of columns, and only keep those requested in command
