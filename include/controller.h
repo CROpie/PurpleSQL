@@ -10,5 +10,7 @@
 #include "jsonencoder.h"
 
 char* run(TableDA* tableDA, char* input, char* dbName);
+double now_ms(void);
+double now_s(void);
 
 #endif

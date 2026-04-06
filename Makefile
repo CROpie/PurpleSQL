@@ -30,7 +30,8 @@ BUILD_PATHS = $(PATHB) $(PATHD) $(PATHO) $(PATHR)
 COMPILE = gcc -c
 LINK = gcc
 DEPEND = gcc -MM -MG -MF
-CFLAGS = -I. -I$(PATHU) -I$(PATHI) -g -DTEST 
+# CFLAGS = -I. -I$(PATHU) -I$(PATHI) -g -DTEST -fsanitize=address -O1
+CFLAGS = -I. -I$(PATHU) -I$(PATHI) -g -DTEST
 
 # Application object files used by tests (add all your core src .o files here)
 APP_OBJS = $(PATHO)database.o $(PATHO)repl.o $(PATHO)controller.o $(PATHO)persister.o $(PATHO)dbstruct.o $(PATHO)parser.o $(PATHO)tokenizer.o $(PATHO)jsonencoder.o
@@ -108,6 +109,14 @@ test-s-db-debug:
 	@echo "Running test: selectDB"
 	@gdb -tui ./build/database/test_selectDB.out
 
+test-perf:
+	@echo "Running test: performance"
+	@./build/performance/test_performance.out
+
+test-perf-debug:
+	@echo "Running test: performance"
+	@gdb -tui ./build/performance/test_performance.out
+
 # Run main application
 run: $(MAIN_OUTPUT)
 	./$<
@@ -120,11 +129,13 @@ $(PATHR)%.txt: $(PATHB)%.${TARGET_EXTENSION}
 # Link test executables with unity and app objects
 $(PATHB)%.${TARGET_EXTENSION}: $(PATHO)%.o $(PATHO)unity.o $(APP_OBJS)
 	@mkdir -p $(dir $@)
+#	$(LINK) -fsanitize=address -o $@ $^
 	$(LINK) -o $@ $^
 
 # Link main app
 $(MAIN_OUTPUT): $(MAIN_OBJS)
 	@mkdir -p $(dir $@)
+#	$(LINK) -fsanitize=address -o $@ $^
 	$(LINK) -o $@ $^
 
 # Compile all source files from src/

@@ -28,6 +28,7 @@ FILE* startRead(char* tableName, char* ext) {
             exit(EXIT_FAILURE);
         }
     }
+    return fp;
 }
 
 FILE* startWrite(char* tableName, char* ext) {

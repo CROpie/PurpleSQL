@@ -3,7 +3,9 @@
 
 #include "dbstruct.h"
 
-#define MAX_JSON_OUTPUT 1024
+// able to handle 100,000 rows
+// will move to dynamic eventually
+#define MAX_JSON_OUTPUT 8388608
 
 char* encodeSelectionToJSON(SelectResponse* selectResponse);
 char* messageResponse(char* message, char* string, double elapsed);

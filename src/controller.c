@@ -1,4 +1,3 @@
-
 // for clock_gettime
 #define _POSIX_C_SOURCE 199309L
 #include <time.h>
@@ -23,6 +22,12 @@ double now_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
   return ts.tv_sec + ts.tv_nsec / 1e6;
+}
+
+double now_s(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
 char* run(TableDA* tableDA, char* input, char* dbName) {
@@ -94,7 +99,7 @@ char* run(TableDA* tableDA, char* input, char* dbName) {
         response = messageResponse("Unrecognized command", NULL, now_ms() - start);
     }
 
-  printf("response: %s\n", response);
+  // printf("response: %s\n", response);
   free_Command(command);
   freeTokenArray(tokenArray);
   return response;

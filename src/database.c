@@ -211,6 +211,11 @@ Table* createTable(TableDA* tableDA, Command* command) {
 void insertRowsIntoPages(Table* table, Command* command, RowDA* rowDA) {
     RowDA* cmdRowDA = command->as.insert->rowsDA; // shorthand
 
+    // was inefficiently saving all pages every single insert
+    // need to start from the current changed one
+    int rowIndex = table->rowCount;
+    int firstNewPage = rowIndex / table->schema.rowsPerPage;
+
     // rows -> table->page[DATA]
     for (int i = 0; i < cmdRowDA->count; i++) {
 
@@ -226,7 +231,7 @@ void insertRowsIntoPages(Table* table, Command* command, RowDA* rowDA) {
         table->rowCount++;
     }
 
-    for (int i = 0; i < table->pageDA->count; i++) {
+    for (int i = firstNewPage; i < table->pageDA->count; i++) {
         savePage(table->pageDA->pages[i], table->name, i);
     }
 }
